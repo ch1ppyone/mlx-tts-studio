@@ -1,0 +1,17 @@
+name: Checks
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked --group dev
+      - run: uv run --no-sync pytest -q
+      - run: uv run --no-sync ruff check app scripts tests
+      - run: node --test tests/frontend.test.mjs
+      - run: for file in *.sh scripts/*.sh; do bash -n "$file" || exit 1; done
+      - run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
+      - run: bash scripts/build-macos.sh

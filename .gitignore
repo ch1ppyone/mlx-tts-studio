@@ -1,4 +1,7 @@
 .venv/
+.cache/
+.pytest_cache/
+.ruff_cache/
 __pycache__/
 *.pyc
 *.pyo
@@ -8,3 +11,8 @@ dist/
 build/
 .env
 README_RU.md
+.build/
+.swiftpm/
+
+src-tauri/target/
+src-tauri/gen/

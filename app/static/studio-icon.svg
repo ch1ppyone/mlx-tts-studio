@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="MLX Studio">
+  <defs>
+    <path id="tile" d="M512 100C690 100 779 100 846 160C924 229 924 322 924 512S924 795 846 864C779 924 690 924 512 924S245 924 178 864C100 795 100 702 100 512S100 229 178 160C245 100 334 100 512 100Z"/>
+    <filter id="shadow" x="-.25" y="-.25" width="1.5" height="1.5"><feGaussianBlur stdDeviation="13"/></filter>
+  </defs>
+  <use href="#tile" transform="translate(0 13)" opacity=".21" filter="url(#shadow)"/>
+  <use href="#tile" fill="white" stroke="#000" stroke-opacity=".10" stroke-width="3"/>
+  <g transform="translate(162.4 247.04) scale(.92)">
+    <path fill="#000" d="M30 326l28-106a58 58 0 0 1 112 30L142 356a58 58 0 0 1-112-30ZM135 456l98-366a58 58 0 0 1 112 30l-98 366a58 58 0 0 1-112-30ZM298 370l52-194a58 58 0 0 1 112 30l-52 194a58 58 0 0 1-112-30ZM420 437l88-328a58 58 0 0 1 112 30l-88 328a58 58 0 0 1-112-30ZM590 326l28-106a58 58 0 0 1 112 30l-28 106a58 58 0 0 1-112-30Z"/>
+  </g>
+</svg>

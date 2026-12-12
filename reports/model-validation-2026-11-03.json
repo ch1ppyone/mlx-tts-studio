@@ -1,0 +1,163 @@
+{
+  "date": "2026-11-03",
+  "scope": "Primary generation modes including Dia2. Precision variants were sampled.",
+  "results": [
+    {
+      "engine": "kokoro",
+      "repo": "mlx-community/Kokoro-82M-bf16",
+      "status": "pass",
+      "duration_seconds": 2.5,
+      "sample_rate": 24000,
+      "rms": 0.044635,
+      "peak": 0.376373,
+      "clipping_fraction": 0.0,
+      "load_seconds": 0.08,
+      "stream_chunks": 1,
+      "stats": {
+        "duration": "2.50",
+        "rtf": "0.31x",
+        "proc": "1.69s",
+        "mem": "1.07 GB",
+        "total": "8.1s",
+        "size": "0.1 MB"
+      },
+      "audio_file": ".cache/model-validation/mlx-community--Kokoro-82M-bf16.wav",
+      "text": "Hello. This is a reference voice.",
+      "revision": "a71e4d38b236d968966a2002c4c895dbd12b1c3c"
+    },
+    {
+      "engine": "dia",
+      "repo": "mlx-community/Dia-1.6B",
+      "status": "pass",
+      "duration_seconds": 10.623,
+      "sample_rate": 44100,
+      "rms": 0.129726,
+      "peak": 0.896057,
+      "clipping_fraction": 0.0,
+      "load_seconds": 1.1,
+      "stream_chunks": 0,
+      "stats": {
+        "duration": "10.62",
+        "rtf": "0.51x",
+        "proc": "20.40s",
+        "mem": "8.06 GB",
+        "total": "21.0s",
+        "size": "0.9 MB"
+      },
+      "audio_file": ".cache/model-validation/mlx-community--Dia-1.6B.wav",
+      "text": "[S1] Hello! How are you? [S2] I am fine, thank you.",
+      "revision": "de4fa8c178ca5cc4e9d884b55b03fcfaa0995162"
+    },
+    {
+      "engine": "qwen3",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16",
+      "status": "pass",
+      "duration_seconds": 2.48,
+      "sample_rate": 24000,
+      "rms": 0.042012,
+      "peak": 0.244812,
+      "clipping_fraction": 0.0,
+      "load_seconds": 2.86,
+      "stream_chunks": 6,
+      "stats": {
+        "duration": "2.48",
+        "rtf": "0.60x",
+        "proc": "0.07s",
+        "mem": "6.17 GB",
+        "total": "4.1s",
+        "size": "0.1 MB"
+      },
+      "audio_file": ".cache/model-validation/mlx-community--Qwen3-TTS-12Hz-1.7B-Base-bf16.wav",
+      "text": "Hello. This is a short voice test.",
+      "revision": "a6eb4f68e4b056f1215157bb696209bc82a6db48"
+    },
+    {
+      "engine": "qwen3",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16",
+      "status": "pass",
+      "duration_seconds": 2.88,
+      "sample_rate": 24000,
+      "rms": 0.05567,
+      "peak": 0.41864,
+      "clipping_fraction": 0.0,
+      "load_seconds": 2.35,
+      "stream_chunks": 6,
+      "stats": {
+        "duration": "2.88",
+        "rtf": "2.93x",
+        "proc": "0.15s",
+        "mem": "5.22 GB",
+        "total": "1.0s",
+        "size": "0.1 MB"
+      },
+      "audio_file": ".cache/model-validation/mlx-community--Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16.wav",
+      "text": "Hello. This is a short voice test.",
+      "revision": "52f4770fd9726457eae3d3b6aa92047a25a10776"
+    },
+    {
+      "engine": "voxcpm2",
+      "repo": "mlx-community/VoxCPM2-4bit",
+      "status": "pass",
+      "duration_seconds": 3.52,
+      "sample_rate": 48000,
+      "rms": 0.173361,
+      "peak": 0.97641,
+      "clipping_fraction": 0.0,
+      "load_seconds": 1.46,
+      "stream_chunks": 0,
+      "stats": {
+        "duration": "3.52",
+        "rtf": "1.61x",
+        "proc": "2.05s",
+        "mem": "3.24 GB",
+        "total": "2.2s",
+        "size": "0.3 MB"
+      },
+      "audio_file": ".cache/model-validation/mlx-community--VoxCPM2-4bit.wav",
+      "text": "Hello. This is a short voice test.",
+      "revision": "dc9e5c187858da5f4a13dc4c247e297339216381"
+    },
+    {
+      "engine": "chatterbox",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "status": "pass",
+      "duration_seconds": 2.86,
+      "sample_rate": 24000,
+      "rms": 0.044668,
+      "peak": 0.284302,
+      "clipping_fraction": 0.0,
+      "load_seconds": 1.44,
+      "stream_chunks": 0,
+      "stats": {
+        "duration": "2.86",
+        "rtf": "1.04x",
+        "proc": "1.91s",
+        "mem": "3.56 GB",
+        "total": "2.7s",
+        "size": "0.1 MB"
+      },
+      "audio_file": ".cache/model-validation/mlx-community--chatterbox-multilingual-v3.wav",
+      "text": "Hello. This is a short voice test.",
+      "revision": "03565773edd72e949572557597af8063bb49a18a"
+    }
+  ],
+  "excluded_quantization_variants": [
+    "mlx-community/Dia-1.6B-3bit",
+    "mlx-community/Dia-1.6B-4bit",
+    "mlx-community/Dia-1.6B-6bit",
+    "mlx-community/Dia-1.6B-fp16",
+    "mlx-community/Kokoro-82M-4bit",
+    "mlx-community/Kokoro-82M-6bit",
+    "mlx-community/Kokoro-82M-8bit",
+    "mlx-community/Qwen3-TTS-12Hz-0.6B-Base-bf16",
+    "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-8bit",
+    "mlx-community/Qwen3-TTS-12Hz-0.6B-CustomVoice-bf16",
+    "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-8bit",
+    "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit",
+    "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit",
+    "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit",
+    "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-bf16",
+    "mlx-community/VoxCPM2-8bit",
+    "mlx-community/VoxCPM2-bf16"
+  ]
+}

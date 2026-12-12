@@ -1,36 +1,27 @@
 import { S } from './state.js';
 import { $, $$, esc } from './dom.js';
 import { t, applyLang } from './i18n.js';
-import { buildEngineTabs, switchEngine, initVoiceFilter, updateModelId, setType, onVoiceChange, onFavToggle } from './engine-ui.js';
-import { doGenerate, cancelGenerate, buildCLI, showError, refreshActiveResult } from './generate.js';
+import { loadSecondVoice, buildEngineTabs, switchEngine, initVoiceFilter, updateModelId, setType, onVoiceChange, onFavToggle } from './engine-ui.js';
+import { initWorkspace } from './workspace.js';
+import { initSegments, doGenerate, cancelGenerate, buildCLI, showError, refreshActiveResult } from './generate.js';
 import { doPreview, stopPreview } from './preview.js';
-import { loadHistory, renderHistory, repeatHist, refillHist, deleteHist, clearAllHist } from './history.js';
+import { loadHistory, renderHistory, clearAllHist } from './history.js';
 import { sizeCanvas, computePeaks, drawWave, getWavePeaks } from './waveform.js';
 import { updateDiaPreview, initDiaKeyboard, updateDiaSpeakerConfig } from './dia.js';
 import { initHelp } from './help.js';
 import { initTerminal } from './terminal.js';
-import { clearDraftStorage, saveAdvancedOpen, saveDraft, savePreprocessOptions } from './settings.js';
-import { fetchSystemStatus, fetchCacheStatus, updateCacheBadge, initSystemInfo, checkFirstRun, showOnboarding, hideOnboarding } from './status.js';
-
-window._repeatHist = repeatHist;
-window._deleteHist = deleteHist;
-window._refillHist = refillHist;
-window._clearHist = clearAllHist;
+import { saveAdvancedOpen, saveDraft, savePreprocessOptions } from './settings.js';
+import { fetchSystemStatus, fetchCacheStatus, updateCacheBadge, initSystemInfo } from './status.js';
 
 function applyTheme(theme) {
   S.theme = theme;
   try { localStorage.setItem('tts-theme', theme); } catch (_) {}
   document.documentElement.setAttribute('data-theme', theme);
-  const btn = $('#theme-btn');
-  if (btn) btn.textContent = theme === 'dark' ? '\u2600' : '\u263E';
+  $('#app-root').dataset.desktopTheme = theme;
+  $('#theme-btn').setAttribute('aria-pressed', String(theme === 'dark'));
+  const player = $('#audio-player');
+  drawWave(player?.duration ? player.currentTime / player.duration : 0);
 
-  if (S.CFG) {
-    const eng = S.CFG.engines[S.currentEngine];
-    if (eng) {
-      const color = theme === 'dark' ? (eng.accent_color_dark || eng.accent_color) : eng.accent_color;
-      document.documentElement.style.setProperty('--engine-color', color || 'var(--accent)');
-    }
-  }
 }
 
 function initTheme() {
@@ -52,6 +43,7 @@ function initLang() {
         updateCacheBadge();
         setPreprocessStatus(S.preprocessStatus || 'idle');
         renderRefReport(S.refMeta);
+        window.dispatchEvent(new Event("tts:language"));
       }
     };
     btn.classList.toggle('active', btn.dataset.lang === S.lang);
@@ -101,6 +93,7 @@ function initRefAudio() {
   const clearBtn = $('#ref-clear-btn');
   if (clearBtn) {
     clearBtn.onclick = () => {
+      $('#ref-text').value = '';
       S.refId = null;
       S.refFilename = null;
       S.refMeta = null;
@@ -121,7 +114,8 @@ function initRefAudio() {
         previewAudio.src = '';
       }
       setPreprocessStatus('idle');
-      if (S.currentEngine === 'dia') updateDiaSpeakerConfig(true);
+      if (S.currentEngine === 'dia2') updateDiaSpeakerConfig(true);
+      window.dispatchEvent(new Event('tts:reference'));
     };
   }
 
@@ -177,7 +171,8 @@ function initRefAudio() {
   const refTextEl = $('#ref-text');
   if (refTextEl) {
     refTextEl.addEventListener('input', () => {
-      if (S.currentEngine === 'dia') updateDiaSpeakerConfig(true);
+      if (S.currentEngine === 'dia2') updateDiaSpeakerConfig(true);
+      window.dispatchEvent(new Event('tts:reference'));
     });
   }
 }
@@ -234,6 +229,7 @@ async function selectReferenceFromLibrary(refId, filename) {
     const resp = await fetch(`/api/ref/${refId}/meta`);
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.detail || 'Failed to load reference');
+    if (S.refId !== refId && filename) $('#ref-text').value = '';
     S.refId = refId;
     S.refFilename = filename || refId;
     const dropzone = $('#ref-dropzone');
@@ -241,7 +237,8 @@ async function selectReferenceFromLibrary(refId, filename) {
     const clearBtn = $('#ref-clear-btn');
     if (clearBtn) clearBtn.hidden = false;
     applyRefPayload(data.ref || null);
-    if (S.currentEngine === 'dia') updateDiaSpeakerConfig(true);
+    if (S.currentEngine === 'dia2') updateDiaSpeakerConfig(true);
+      window.dispatchEvent(new Event('tts:reference'));
     setPreprocessStatus('done');
     const modal = $('#reflib-modal');
     if (modal) modal.hidden = true;
@@ -296,7 +293,8 @@ async function deleteReferenceFromLibrary(refId) {
       renderRefReport(null);
       setPreprocessStatus('idle');
     }
-    if (S.currentEngine === 'dia') updateDiaSpeakerConfig(true);
+    if (S.currentEngine === 'dia2') updateDiaSpeakerConfig(true);
+      window.dispatchEvent(new Event('tts:reference'));
     await openRefLibrary();
   } catch (err) {
     showError(err.message || 'Failed to delete reference');
@@ -581,11 +579,13 @@ async function uploadRef(file) {
     const r = await fetch('/api/upload-ref', { method: 'POST', body: fd });
     const d = await r.json();
     if (!r.ok) throw new Error(d.detail || 'Failed to upload reference');
+    if (S.refId !== d.ref_id) $('#ref-text').value = '';
     S.refId = d.ref_id;
     S.refFilename = d.filename;
     if (clearBtn) clearBtn.hidden = false;
     applyRefPayload(d.ref || null);
-    if (S.currentEngine === 'dia') updateDiaSpeakerConfig(true);
+    if (S.currentEngine === 'dia2') updateDiaSpeakerConfig(true);
+      window.dispatchEvent(new Event('tts:reference'));
     setPreprocessStatus('done');
   } catch (_) {
     if (dropzone) dropzone.textContent = t('ref_drop');
@@ -653,7 +653,9 @@ function initTextInput() {
   const charCount = $('#char-count');
   if (!textEl) return;
 
-  const initialText = S.lastTextByEngine[S.currentEngine] || S.lastText || '';
+  const initialText = Object.keys(S.lastTextByEngine).length
+    ? (S.lastTextByEngine[S.currentEngine] ?? '')
+    : (S.lastText ?? '');
   if (initialText && !textEl.value) {
     textEl.value = initialText;
     if (charCount) charCount.textContent = initialText.length;
@@ -705,34 +707,29 @@ function initAdvanced() {
 
 function initKeyboard() {
   document.addEventListener('keydown', e => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !$('#studio').hidden && !document.querySelector('.modal-overlay:not([hidden])')) {
       e.preventDefault();
       if (!S.busy) doGenerate();
     }
     if (e.key === 'Escape') {
+      const library = $('#reflib-modal');
+      if (!library.hidden) { $('#reflib-close').click(); return; }
       const helpModal = $('#help-modal');
       if (helpModal && !helpModal.hidden) { helpModal.hidden = true; return; }
       const sysModal = $('#system-modal');
       if (sysModal && !sysModal.hidden) { sysModal.hidden = true; return; }
-      const onboard = $('#onboarding-overlay');
-      if (onboard && !onboard.hidden) { hideOnboarding(); return; }
       if (S.busy) cancelGenerate();
     }
   });
-}
-
-function initOnboarding() {
-  const dismissBtn = $('#onboarding-dismiss');
-  if (dismissBtn) dismissBtn.onclick = hideOnboarding;
-
-  const overlay = $('#onboarding-overlay');
-  if (overlay) overlay.onclick = e => { if (e.target === overlay) hideOnboarding(); };
 }
 
 async function loadConfig() {
   try {
     const resp = await fetch('/api/config');
     S.CFG = await resp.json();
+    if (!S.CFG.engines[S.currentEngine]) {
+      S.currentEngine = S.currentEngine === 'dia' && S.CFG.engines.dia2 ? 'dia2' : 'qwen3';
+    }
     return true;
   } catch (err) {
     return false;
@@ -742,8 +739,6 @@ async function loadConfig() {
 async function init() {
   const bootScreen = $('#boot-screen');
   const appRoot = $('#app-root');
-
-  clearDraftStorage();
 
   const [configOk] = await Promise.all([
     loadConfig(),
@@ -767,6 +762,17 @@ async function init() {
   initTheme();
   initLang();
   initRefAudio();
+  window.addEventListener('tts:reference', () => {
+    if (S.currentEngine === 'moss') loadSecondVoice();
+  });
+  window.addEventListener('tts:restore-reference', async event => {
+    const settings = event.detail;
+    const refText = $('#ref-text');
+    if (refText) refText.value = settings.ref_text || '';
+    if (settings.ref_id) await selectReferenceFromLibrary(settings.ref_id);
+    else $('#ref-clear-btn')?.click();
+    if (settings.engine === 'moss') await loadSecondVoice(settings.ref_id_2 || '');
+  });
   initCopyCLI();
   initShowCacheInFinder();
   initHelp();
@@ -778,8 +784,10 @@ async function init() {
   initKeyboard();
   initTerminal();
   initDiaKeyboard();
-  initOnboarding();
-  loadHistory();
+  initWorkspace();
+  $('#clear-history').onclick = clearAllHist;
+  initSegments();
+  await loadHistory();
 
   window.addEventListener('tts:model-scope-change', () => {
     renderHistory();
@@ -800,9 +808,7 @@ async function init() {
   renderHistory();
   updateCacheBadge();
 
-  if (checkFirstRun()) {
-    showOnboarding();
-  }
+
 
   window.addEventListener('resize', () => {
     sizeCanvas();

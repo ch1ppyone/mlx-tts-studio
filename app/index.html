@@ -5,44 +5,133 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MLX TTS Studio">
-<meta name="theme-color" content="#6366f1">
+<meta name="theme-color" content="#f5f5f5">
 <title>MLX TTS Studio</title>
-<link rel="icon" href="/logo.png" type="image/png">
-<link rel="apple-touch-icon" href="/logo.png">
+<link rel="icon" href="/static/studio-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/studio-icon.png">
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/desktop-shell.css">
+<link rel="stylesheet" href="/static/studio.css">
 </head>
 <body>
 
 <div id="boot-screen" class="boot-screen">
-  <img src="/logo.png" alt="" class="boot-logo">
+  <img src="/static/studio-icon.png" alt="" class="boot-logo">
   <div class="boot-text">Loading&hellip;</div>
 </div>
 
-<div class="app" id="app-root" style="display:none">
-
-  <header>
-    <img src="/logo.png" alt="MLX TTS Studio" class="logo">
-    <div class="hw-badge" id="hw-badge" hidden></div>
+<div class="app studio--desktop" data-desktop-theme="light" id="app-root" style="display:none">
+  <header class="topbar">
+    <div class="brand">
+      <img src="/static/studio-mark.svg" width="37" height="30" alt="">
+      <strong>MLX Studio</strong>
+    </div>
+    <div class="crumb"><span id="page-name" data-t="studio"></span><span class="slash">/</span><strong id="active-engine"></strong></div>
     <div class="spacer"></div>
-    <button class="hdr-btn" id="system-info-btn" title="System info">&#9881;</button>
-    <button class="hdr-btn" id="theme-btn" title="Toggle theme">&#9790;</button>
-    <button class="hdr-btn" id="help-btn" title="Help">?</button>
     <div class="lang-toggle">
       <button class="lang-btn" data-lang="en">EN</button>
       <button class="lang-btn" data-lang="ru">RU</button>
       <button class="lang-btn" data-lang="zh">ZH</button>
     </div>
+    <button class="hdr-btn" id="help-btn" title="Help">?</button>
   </header>
+  <div class="desktop-shell">
+    <nav class="desktop-rail rail">
+      <div class="desktop-rail__pages">
+        <button class="desktop-rail__button nav-item" data-view="studio" aria-current="page"><i data-icon="studio"></i><span data-t="studio"></span></button>
+        <button class="desktop-rail__button nav-item" data-view="models"><i data-icon="models"></i><span data-t="models"></span></button>
+        <button class="desktop-rail__button nav-item" id="library-nav"><i data-icon="library"></i><span data-t="refs"></span></button>
+        <button class="desktop-rail__button nav-item" data-view="archive"><i data-icon="history"></i><span data-t="history"></span></button>
+      </div>
+      <div class="desktop-rail__tools">
+        <button class="desktop-rail__button nav-item" id="theme-btn"><i class="desktop-rail__swatch"></i><span data-t="theme_name"></span></button>
+        <button class="desktop-rail__button nav-item" id="system-info-btn"><i data-icon="chip"></i><span data-t="mac_info"></span></button>
+      </div>
+    </nav>
+    <div class="desk desktop-shell__content">
+    <div id="studio" class="view">
+      <main>
+        <div class="title-row">
+          <h1 data-t="synthesis"></h1>
+          <button id="import-text" class="minor"><i data-icon="upload"></i><span data-t="import"></span></button>
+          <input type="file" id="text-file" accept=".txt,.md,text/plain,text/markdown" hidden>
+        </div>
+        <div class="engine-tabs" id="engine-tabs"></div>
+        <section class="sheet">
+          <div class="sheet-head"><div class="modes">
+            <button id="write-tab" class="selected"><i data-icon="doc"></i><span data-t="text"></span></button>
+            <button id="split-tab"><i data-icon="parts"></i><span data-t="fragments"></span></button>
+          </div><span class="counter"><span id="char-count">0</span> <span data-t="characters"></span></span></div>
+          <div id="writing">
+  <div id="dia-toolbar-slot"></div>
 
-  <div class="engine-tabs" id="engine-tabs"></div>
-  <div class="engine-desc" id="engine-desc"></div>
-  <div id="welcome-slot">
-    <div class="welcome-banner">
-      <div class="wb-title" data-t="welcome_title"></div>
-      <div class="wb-text" data-th="welcome_body"></div>
-    </div>
+  <div class="field" id="text-field">
+    <label class="sr" for="text" data-t="text"></label>
+    <textarea id="text" rows="6" data-t="text_ph"></textarea>
+
   </div>
 
+  <div id="dia-editor-wrap" style="display:none"></div>
+  <div id="dia-preview"></div>
+          <button class="minor" id="example-text" hidden><i data-icon="example"></i><span data-t="example"></span></button>
+
+
+          </div>
+          <div id="segments" hidden>
+            <div class="parts-bar"><span id="parts-count"></span><label><span data-t="gap"></span> <select id="gap"><option>0</option><option>100</option><option selected>250</option><option>500</option><option>1000</option><option>2000</option></select></label></div>
+            <div id="parts-list"></div>
+          </div>
+          <div class="sheet-foot">
+  <label class="check stream-option"><input type="checkbox" id="stream-audio" checked> <span data-t="stream_audio"></span></label>
+
+  <button class="gen-btn" id="generate-btn">
+    <i data-icon="studio"></i>
+    <span data-t="generate"></span><kbd>⌘ ↵</kbd>
+  </button>
+
+          </div>
+        </section>
+  <div class="status" id="status" hidden>
+    <div class="spinner"></div>
+    <div class="status-content">
+      <span id="status-msg"></span>
+      <div class="progress-wrap" id="progress-wrap" hidden>
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="progress-detail" id="progress-detail"></div>
+      </div>
+    </div>
+    <button class="cancel-btn" id="cancel-btn" data-t="cancel"></button>
+  </div>
+
+  <details class="terminal-details" id="terminal-wrap" hidden open>
+    <summary>
+      <span data-t="terminal"></span>
+      <span class="terminal-actions">
+        <button class="term-btn" id="clear-logs-btn" data-t="clear_logs"></button>
+        <button class="term-btn" id="copy-logs-btn" data-t="copy_logs"></button>
+      </span>
+    </summary>
+    <div class="terminal-body">
+      <pre id="terminal-log"></pre>
+    </div>
+  </details>
+
+  <div class="error-box" id="error" hidden></div>
+
+      </main>
+      <aside class="inspector">
+        <div class="modes panel-tabs">
+          <button class="selected" id="voice-tab" aria-pressed="true"><i data-icon="settings"></i><span data-t="settings"></span></button>
+          <button id="recent-tab" aria-pressed="false"><i data-icon="history"></i><span data-t="history"></span></button>
+        </div>
+        <section class="history" hidden>
+          <div id="history-list"></div>
+          <div class="history-tools">
+            <button class="link-btn" id="all-history" data-t="see_all"></button>
+            <button class="link-btn" id="clear-history" data-t="hist_clear"></button>
+          </div>
+        </section>
+        <div class="voice-controls">
   <div class="sect" id="type-section">
     <div class="type-cards" id="type-cards"></div>
   </div>
@@ -52,15 +141,16 @@
     <select id="sel-model"></select>
   </div>
   <div class="model-id-row">
-    <div class="model-id" id="model-id" style="flex:1"></div>
+    <div class="model-id" id="model-id" hidden></div>
     <span class="cache-badge" id="model-cache-badge"></span>
     <button class="copy-cli" id="show-cache-btn" data-t="show_finder" hidden></button>
     <button class="copy-cli" id="copy-cli-btn" data-t="copy_cli"></button>
+    <a class="copy-cli model-card-link" id="model-card-link" target="_blank" rel="noopener noreferrer" data-t="model_card"></a>
   </div>
 
   <div class="voice-section sect" id="vs-base">
     <div class="field">
-      <label data-t="ref_audio"></label>
+      <label data-t="ref_audio" id="ref-audio-label"></label>
       <div class="dropzone" id="ref-dropzone" data-t="ref_drop"></div>
       <input type="file" id="ref-file" accept="audio/*,.m4a,audio/mp4" hidden>
       <div class="ref-actions">
@@ -76,9 +166,9 @@
         </div>
         <button class="ref-clear-btn" id="ref-clear-btn" hidden data-t="ref_remove"></button>
       </div>
-      <div class="ref-preprocess">
+      <details class="ref-preprocess"><summary data-t="pre_title"></summary>
         <div class="ref-pre-head">
-          <span data-t="pre_title"></span>
+
           <span class="ref-pre-hint" data-t="pre_best"></span>
         </div>
         <div class="ref-pre-grid">
@@ -95,7 +185,7 @@
         </div>
         <div class="ref-report" id="ref-report" hidden></div>
         <audio id="ref-preview-audio" controls hidden></audio>
-      </div>
+      </details>
     </div>
     <div class="field">
       <label data-t="ref_text"></label>
@@ -103,6 +193,10 @@
     </div>
   </div>
 
+  <div class="field" id="moss-second" hidden>
+    <label for="moss-ref" data-t="moss_voice"></label>
+    <select id="moss-ref"></select>
+  </div>
   <div class="voice-section sect" id="vs-voices">
     <div class="voice-filter-wrap" id="voice-filter-wrap" style="display:none">
       <input type="text" class="voice-filter" id="voice-filter" data-t="filter_ph">
@@ -144,62 +238,36 @@
   </div>
 
   <div id="params-row"></div>
-  <div id="dia-toolbar-slot"></div>
-
-  <div class="field" id="text-field">
-    <label data-t="text"></label>
-    <textarea id="text" rows="6" data-t="text_ph"></textarea>
-    <span class="char-count"><span id="char-count">0</span></span>
-  </div>
-
-  <div id="dia-editor-wrap" style="display:none"></div>
-  <div id="dia-preview"></div>
-
   <details class="advanced">
     <summary data-t="adv"></summary>
     <div class="adv-body" id="adv-body"></div>
   </details>
 
-  <button class="gen-btn" id="generate-btn">
-    <span class="icon">&#9654;</span>
-    <span data-t="generate"></span>
-  </button>
-  <div class="kbd-hint"><kbd>&#8984;</kbd>+<kbd>Enter</kbd> <span data-t="kbd_hint"></span></div>
 
-  <div class="status" id="status" hidden>
-    <div class="spinner"></div>
-    <div class="status-content">
-      <span id="status-msg"></span>
-      <div class="progress-wrap" id="progress-wrap" hidden>
-        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
-        <div class="progress-detail" id="progress-detail"></div>
-      </div>
+        <div id="engine-desc"></div>
+        </div>
+      </aside>
+      <div class="result" id="result" hidden></div>
     </div>
-    <button class="cancel-btn" id="cancel-btn" data-t="cancel"></button>
+    <main id="models" class="view" hidden>
+      <div class="title-row"><h1 data-t="models"></h1><button class="minor" id="refresh-models" data-t="refresh"></button></div>
+      <p class="note" id="disk-summary"></p>
+      <section id="transfers" hidden></section>
+      <div id="model-message" role="status"></div>
+      <div id="catalog"></div>
+    </main>
+    <main id="archive" class="view" hidden>
+      <div class="title-row"><h1 data-t="history"></h1><input type="search" id="history-search" data-t="search"></div>
+      <div id="archive-list"></div>
+    </main>
   </div>
-
-  <details class="terminal-details" id="terminal-wrap" hidden open>
-    <summary>
-      <span data-t="terminal"></span>
-      <span class="terminal-actions">
-        <button class="term-btn" id="clear-logs-btn" data-t="clear_logs"></button>
-        <button class="term-btn" id="copy-logs-btn" data-t="copy_logs"></button>
-      </span>
-    </summary>
-    <div class="terminal-body">
-      <pre id="terminal-log"></pre>
-    </div>
-  </details>
-
-  <div class="error-box" id="error" hidden></div>
-
-  <div class="result" id="result" hidden></div>
-
-  <div class="history">
-    <h3 data-t="history"></h3>
-    <div id="history-list"></div>
   </div>
-
+  <footer class="statusbar">
+    <span class="local"><i></i><span data-t="local"></span></span>
+    <span id="hw-badge" hidden></span>
+    <button id="transfer-status" hidden></button>
+    <span class="version">MLX Studio 3.0</span>
+  </footer>
   <div class="modal-overlay" id="help-modal" hidden>
     <div class="modal">
       <div class="modal-head">
@@ -230,19 +298,6 @@
     </div>
   </div>
 
-  <div class="onboarding-overlay" id="onboarding-overlay" hidden>
-    <div class="onboarding-card">
-      <img src="/logo.png" alt="" class="onboarding-logo">
-      <h2 data-t="onboard_title"></h2>
-      <ul class="onboarding-list">
-        <li data-t="onboard_p1"></li>
-        <li data-t="onboard_p2"></li>
-        <li data-t="onboard_p3"></li>
-        <li data-t="onboard_p4"></li>
-      </ul>
-      <button class="onboarding-btn" id="onboarding-dismiss" data-t="onboard_dismiss"></button>
-    </div>
-  </div>
 
 </div>
 <script type="module" src="/static/main.js"></script>

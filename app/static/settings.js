@@ -39,12 +39,14 @@ export function saveRecentVoices() {
 
 export function saveDraft(text) {
   S.lastText = text;
+  _set('tts-draft', text);
   saveDraftForEngine(S.currentEngine, text);
 }
 
 export function saveDraftForEngine(engineId, text) {
   if (!engineId) return;
   S.lastTextByEngine[engineId] = text;
+  _setJSON('tts-draft-by-engine', S.lastTextByEngine);
 }
 
 export function clearDraftStorage() {

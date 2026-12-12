@@ -1,0 +1,149 @@
+{
+  "scope": "Whisper base multilingual diagnostic; does not assess speaker identity, naturalness, emotion, or multi-speaker separation",
+  "results": [
+    {
+      "case": "qwen-preset-en",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16",
+      "expected": "Hello. This is a short voice test.",
+      "transcript": " Hello, this is a short voice test.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "qwen-preset-ru",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16",
+      "expected": "\u041f\u0440\u0438\u0432\u0435\u0442! \u0421\u0435\u0433\u043e\u0434\u043d\u044f \u043c\u044b \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u043c \u043d\u043e\u0432\u044b\u0439 \u0433\u043e\u043b\u043e\u0441.",
+      "transcript": " \u041f\u0440\u0438\u0432\u0435\u0442! \u0421\u0435\u0433\u043e\u0434\u043d\u044f \u043c\u044b \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u043c \u043d\u043e\u0432\u044b\u0439 \u0433\u043e\u043b\u043e\u0441!",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "qwen-clone",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16",
+      "expected": "Hello. This is a short voice test.",
+      "transcript": " Hello, this is a short voice test.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "kokoro-en",
+      "repo": "mlx-community/Kokoro-82M-bf16",
+      "expected": "Hello. This is a short voice test.",
+      "transcript": " Hello, this is a short voice test.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "kokoro-es",
+      "repo": "mlx-community/Kokoro-82M-bf16",
+      "expected": "Hola. Esta es una prueba de voz.",
+      "transcript": " Hola, esta es una prueba de voz.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "chatterbox-en",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "expected": "Hello. This is a short voice test.",
+      "transcript": " Hello, this is a short voice test.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "chatterbox-ru",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "expected": "\u041f\u0440\u0438\u0432\u0435\u0442! \u0421\u0435\u0433\u043e\u0434\u043d\u044f \u043c\u044b \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u043c \u043d\u043e\u0432\u044b\u0439 \u0433\u043e\u043b\u043e\u0441.",
+      "transcript": " \u041f\u0440\u0438\u0432\u0435\u0442! \u0421\u0438\u0433\u0430\u0434\u043d\u0435\u043c \u0438 \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u043c \u043d\u0430 \u0432\u044b\u0433\u043e\u043b\u043e\u0441.",
+      "word_error_rate": 0.667,
+      "status": "review"
+    },
+    {
+      "case": "chatterbox-expressive",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "expected": "Hello. This is a short voice test.",
+      "transcript": " Hello, this is a short voice test.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "voxcpm2-en",
+      "repo": "mlx-community/VoxCPM2-4bit",
+      "expected": "Hello. This is a short voice test.",
+      "transcript": " Hello, this is a short voice test.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "voxcpm2-ru",
+      "repo": "mlx-community/VoxCPM2-4bit",
+      "expected": "\u041f\u0440\u0438\u0432\u0435\u0442! \u0421\u0435\u0433\u043e\u0434\u043d\u044f \u043c\u044b \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u043c \u043d\u043e\u0432\u044b\u0439 \u0433\u043e\u043b\u043e\u0441.",
+      "transcript": " \u041f\u0440\u0438\u0432\u0435\u0442! \u0421\u0435\u0433\u043e\u0434\u043d\u044f \u043c\u044b \u043f\u0440\u043e\u0432\u0435\u0440\u044f\u0435\u043c \u043d\u043e\u0432\u044b\u0439 \u0433\u043e\u043b\u043e\u0441.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "voxcpm2-design",
+      "repo": "mlx-community/VoxCPM2-4bit",
+      "expected": "Hello. This is a short voice test.",
+      "transcript": " Hello, this is a short voice test.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "voxcpm2-clone",
+      "repo": "mlx-community/VoxCPM2-4bit",
+      "expected": "Hello. This is a short voice test.",
+      "transcript": " Hello, this is a short voice test.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "qwen-design",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit",
+      "expected": "Hello. This is a short voice test.",
+      "transcript": " Hello, this is a short voice test.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "dia-fp16-dialogue",
+      "repo": "mlx-community/Dia-1.6B-fp16",
+      "expected": "[S1] Hello! How are you? [S2] I am fine, thank you.",
+      "transcript": " Hello, how are you? I am fine.",
+      "word_error_rate": 0.222,
+      "status": "review"
+    },
+    {
+      "case": "dia-fp16-reference",
+      "repo": "mlx-community/Dia-1.6B-fp16",
+      "expected": "[S1] Hello! How are you? [S2] I am fine, thank you.",
+      "transcript": " Hello, how are you? I am fine, thank you.",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "dia2-dialogue",
+      "repo": "mlx-community/Dia2-2B-bf16",
+      "expected": "[S1] Hello! How are you? [S2] I am fine, thank you.",
+      "transcript": " Hello, how are you? I am fine. Thank you",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    },
+    {
+      "case": "dia2-reference",
+      "repo": "mlx-community/Dia2-2B-bf16",
+      "expected": "[S1] Hello! How are you? [S2] I am fine, thank you.",
+      "transcript": " Hello, how are you? I am fine. Thank you so",
+      "word_error_rate": 0.111,
+      "status": "review"
+    },
+    {
+      "case": "chatterbox-ru-reference",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "expected": "\u0414\u043e\u0431\u0440\u043e\u0435 \u0443\u0442\u0440\u043e! \u042d\u0442\u043e \u043f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0433\u043e\u043b\u043e\u0441\u0430.",
+      "transcript": " \u0414\u043e\u0431\u0440\u043e\u0435 \u0443\u0442\u0440\u043e! \u042d\u0442\u043e \u041f\u0440\u043e\u0432\u0435\u0440\u043a\u0430 \u0440\u0443\u0441\u0441\u043a\u043e\u0433\u043e \u0433\u043e\u043b\u043e\u0441\u0430!",
+      "word_error_rate": 0.0,
+      "status": "pass"
+    }
+  ]
+}

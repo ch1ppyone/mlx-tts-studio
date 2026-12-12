@@ -1,8 +1,12 @@
-fastapi
-uvicorn
-python-multipart
-mlx-audio
-misaki
-phonemizer
-num2words
-spacy
+# Compatibility entry point. Use `uv sync --locked` for reproducible installation.
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+python-multipart>=0.0.22,<1
+python-dotenv>=1.1,<2
+mlx-audio[tts]==0.6.4
+mistral-common[audio]>=1.13.1,<2
+misaki[en]>=0.9,<1
+phonemizer>=3.3,<4
+num2words>=0.5.14,<1
+spacy>=3.8,<4
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

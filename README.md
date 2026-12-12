@@ -1,23 +1,34 @@
 <p align="center">
-  <img src="app/logo.png" alt="MLX TTS Studio" width="480">
+  <img src="assets/banner.png" width="100%" alt="MLX Studio — Local speech synthesis for Apple Silicon">
 </p>
 
 <p align="center">
-  Local multi-engine TTS studio for Apple Silicon.<br>
-  Qwen3-TTS, Kokoro, and Dia in one browser UI. No cloud. No API keys.
+  <a href="https://github.com/ch1ppyone/mlx-tts-studio/releases/latest"><strong>Download for Mac</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#engines">Engines</a> ·
+  <a href="docs/reference.md#api">Local API</a> ·
+  <a href="docs/ru.md">По-русски</a>
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/python-3.10%2B-3776ab?logo=python&logoColor=white" alt="Python 3.10+">
-  <img src="https://img.shields.io/badge/macOS-Apple%20Silicon-000?logo=apple&logoColor=white" alt="macOS">
-  <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT">
-  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
-  <img src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white" alt="Docker">
-</p>
+**Turn a script into a WAV on your Mac.** Choose a voice, direct a two-person conversation or record a short sample to guide a narrator. Listen as speech arrives, redo a single line and keep the takes you like. Inference runs locally. The first setup and model downloads need an internet connection.
 
----
+[![MLX Studio 3.0 with a Qwen3-TTS narration and its generated waveform](assets/studio.jpg)](assets/studio.jpg)
 
-## Quick Start
+[Listen to the story in the screenshot · 19.5 s, WAV](assets/midnight.wav) · Qwen3-TTS, Ryan, Storytelling
+
+## Quick start
+
+Use an **Apple Silicon Mac**, Xcode Command Line Tools and [uv](https://docs.astral.sh/uv/). The installer sets up Python 3.11 in the project. FFmpeg enables audio conversion and reference cleanup.
+
+### Desktop
+
+1. Download **MLX-Studio-3.0.0-macos-arm64.zip** from [Releases](https://github.com/ch1ppyone/mlx-tts-studio/releases/latest). Extract the entire folder and keep it where you want to run the studio.
+2. Open Terminal in that folder. If you use Homebrew, run `brew install uv ffmpeg`. Install missing Apple command line tools with `xcode-select --install`.
+3. Run `bash install.sh` once. Open **dist/MLX Studio.app**. The prebuilt Tauri launcher uses the adjacent project and its Python environment. Keep the app in `dist/`.
+
+The launcher is ad-hoc signed and has no Apple notarization. If macOS blocks it, use `./run.sh` from the same folder to open the browser interface. The archive contains no model weights. Rust is only needed to rebuild the launcher.
+
+### From source
 
 ```bash
 git clone https://github.com/ch1ppyone/mlx-tts-studio.git
@@ -26,318 +37,69 @@ bash install.sh
 ./run.sh
 ```
 
-Open `http://localhost:7860` if the browser does not open on its own.
+Open [localhost:7860](http://localhost:7860) or the address printed in Terminal. Stop the browser server with Ctrl+C. To update a clean checkout, run `git pull --ff-only` and `bash install.sh` again. For a local desktop build, install Rust and run `bash scripts/build-macos.sh`.
 
-### First run
+### Your first recording
 
-1. `install.sh` creates a virtual environment and installs dependencies.
-2. `run.sh` starts the FastAPI server and opens the UI.
-3. The first generation downloads model weights from Hugging Face.
-4. Later runs reuse the local cache.
+1. Open **Models**. Choose **Pocket TTS** for a small English download of about 240 MB, or **OmniVoice** for Russian. To use an external SSD, [configure it first](#external-storage).
+2. Click **Download**, then **Choose**. Type a sentence or click **Try an example**.
+3. Pick a voice or language and click **Generate**. Replay the result with the waveform player or click **WAV** to export. The recording also appears in **History**.
 
-### Re-run later
+## Working with scripts
 
-```bash
-./run.sh
-```
+| Two speakers | Longer narration |
+| --- | --- |
+| [![Dia2 speaker editor in dark mode](assets/dialogue.jpg)](assets/dialogue.jpg) | [![Qwen3-TTS with three generated clips and a merged waveform](assets/segments.jpg)](assets/segments.jpg) |
+| Use **Editor** to assign each line to S1 or S2. Switch to **Text** to paste an entire dialogue. | Import TXT or Markdown as plain text. Open **Segments**, set the pause and regenerate individual clips before merging. |
 
-Stop the server with `Ctrl+C`.
-
----
-
-## What You Get
-
-- Local-only TTS for Apple Silicon
-- Three engines in one UI: `Qwen3-TTS`, `Kokoro`, `Dia`
-- Reference library with upload, rename, delete, and preview
-- Safe reference preprocessing with quality warnings
-- Per-model history and per-model active result player
-- Session-scoped text drafts for each engine
-- English, Russian, and Chinese UI
-- Voice preview, waveform playback, cache status, Finder integration
-
----
+Each segment is generated separately, so delivery can vary across cuts. **History** stores the audio and settings. The desktop and browser share recordings and references. Each window keeps its own drafts and preferences.
 
 ## Engines
 
-| Engine | Best for | Voices | Languages | Clone support | Notes |
-|---|---|---:|---|---|---|
-| `Qwen3-TTS` | Studio output, multilingual work, voice design | 9 presets | 10+ | Yes | Supports cloning, instruct, emotions |
-| `Kokoro` | Fast preset voice generation | 50+ | 9 | No | Very light and fast |
-| `Dia` | Two-speaker dialogue | 0 presets | English | Shared prompt only | Supports dialogue editor and stage cues |
+Nine engines are available after setup. [Dia2](#optional-dia2) adds a tenth. Download only the checkpoints you intend to use. The sizes below are on-disk examples, not RAM requirements.
 
-### Best engine for…
+| Engine | Good starting point | Voice input |
+| --- | --- | --- |
+| [Qwen3-TTS](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16) | Multilingual narration with emotion and speed controls | CustomVoice presets, Base cloning or VoiceDesign prompts |
+| [Kokoro](https://huggingface.co/mlx-community/Kokoro-82M-bf16) | Short previews and quick reads in nine languages | Presets |
+| [Chatterbox V3](https://huggingface.co/mlx-community/chatterbox-multilingual-v3) | Expressive multilingual speech | A reference is required |
+| [VoxCPM2](https://huggingface.co/mlx-community/VoxCPM2-4bit) | 48 kHz narration with automatic language detection | Text description or optional sample |
+| [Dia2](https://huggingface.co/mlx-community/Dia2-2B-bf16) | English dialogue with two speakers | Optional S1 sample with exact transcript |
+| [Fish S2 Pro](https://huggingface.co/mlx-community/fish-audio-s2-pro-bf16) · 11.01 GB | Add cues such as `[excited]` to the script | Optional sample and transcript |
+| [MOSS-TTSD](https://huggingface.co/OpenMOSS-Team/MOSS-TTSD-v1.0) · 23.83 GB | Multilingual conversations with `[S1]` and `[S2]` | Up to two reference voices |
+| [OmniVoice](https://huggingface.co/mlx-community/OmniVoice-bfloat16) · 2.04 GB | Voice design with 14 language choices in Studio | Description or optional sample |
+| [Voxtral TTS](https://huggingface.co/mlx-community/Voxtral-4B-TTS-2603-mlx-bf16) · 8.04 GB | Match the voice to one of nine languages | 20 presets |
+| [Pocket TTS](https://huggingface.co/mlx-community/pocket-tts) · 240 MB | Lightweight English narration | Eight presets |
 
-- **Cloning and multilingual output** → Qwen3-TTS
-- **Fastest preset voices** → Kokoro
-- **Two-speaker dialogue** → Dia
+Use a clean recording of one speaker, ideally 5–15 seconds, with permission to use their voice. The reference library can trim silence, normalize volume and flag clipping. Prefer a reference in the language you plan to generate.
 
-### Qwen3-TTS
+### Optional Dia2
 
-Use it for normal TTS, voice cloning, and text-based voice design.
-
-### Kokoro
-
-Use it when you want speed, preset voices, and low memory use.
-
-### Dia
-
-Use it for two-speaker dialogue with `[S1]` and `[S2]`.
-
-Important: `Dia` does not provide true independent cloning for `S1` and `S2`. The app uses one shared reference audio plus optional reference text as a style prompt for the whole dialogue.
-
-Strong cues such as `(singing)` or `(humming)` can spill into later lines, swallow words, or add musical artifacts.
-
----
-
-## Demo
-
-<p align="center">
-  <img src="assets/demo.png?v=20260326" alt="MLX TTS Studio interface" width="720">
-</p>
-
----
-
-## Main Features
-
-| Feature | Details |
-|---|---|
-| Multi-engine UI | One interface for `Qwen3-TTS`, `Kokoro`, and `Dia` |
-| Capability-driven rendering | Frontend adapts to each engine automatically |
-| Reference cloning | Upload `WAV`, `MP3`, or `M4A` reference audio |
-| Reference preprocessing | Mono, resample, trim silence, normalize, optional denoise/high-pass |
-| Reference library | Persistent local library with rename, delete, and preview |
-| Dialogue editor | Visual Dia editor with stage cue dropdowns |
-| Voice preview | Preview selected voices before generation |
-| Per-model history | Each `engine + model` pair keeps its own visible history |
-| Per-model result player | Switching model restores that model's last result player |
-| Session drafts | Each engine keeps its own draft during the session; drafts reset on reload |
-| Finder integration | Open the cached model folder from the UI |
-| Trilingual UI | English, Russian, Chinese |
-| Docker support | `Dockerfile`, `docker-compose`, healthcheck |
-
----
-
-## Reference Audio Workflow
-
-The app preprocesses reference audio locally before cloning.
-
-Default preprocessing:
-
-- convert to mono
-- resample to the target rate
-- trim silence at the edges
-- normalize volume
-
-Optional toggles:
-
-- light denoise
-- high-pass cleanup
-
-Quality checks report:
-
-- clip too short or too long
-- low volume
-- clipping risk
-- stereo input
-- too much silence
-- elevated noise floor
-
-Best results usually come from `5-15s` of clean single-speaker speech.
-
----
-
-## History, Drafts, and Playback
-
-- History is stored in `localStorage`
-- The visible history is scoped to the current `engine + model`
-- `Clear history` clears only the current model scope
-- The active result player is also scoped to the current `engine + model`
-- Text drafts are kept separately for each engine during the current browser session
-- Reloading the page clears those drafts on purpose
-
----
-
-## Requirements
-
-- macOS on Apple Silicon
-- Python `3.10+`
-- Xcode Command Line Tools
-- `ffmpeg` and `ffprobe` recommended for full reference preprocessing quality
-
-Install Python if needed:
-
-```bash
-brew install python@3.11
-```
-
-Optional Kokoro dependency during install:
-
-```bash
-MLX_TTS_INSTALL_ESPEAK=1 bash install.sh
-```
-
----
-
-## Native macOS recommended
-
-Running natively on Apple Silicon gives full MLX acceleration and the best generation speed. Docker works but runs noticeably slower because Metal GPU access is not available inside the container.
-
----
-
-## Docker
-
-```bash
-docker compose up --build
-```
-
-The compose file persists the Hugging Face model cache in a Docker volume.
-
-Useful override:
-
-```bash
-MLX_TTS_PORT=8080 docker compose up --build
-```
-
-Docker on macOS uses CPU fallback. Native macOS launch is the fast path.
-
----
-
-## Cache and Storage
-
-Model cache:
+Install the native [Swift MLX runtime](https://github.com/xocialize/mlx-dia2-tts-swift) on macOS 26+ with Swift 6.2+, Xcode and Apple's Metal compiler. Run `bash install-dia2.sh` and restart Studio. If the compiler is missing, install it with `xcodebuild -downloadComponent MetalToolchain` first.
 
 ```text
-~/.cache/huggingface/hub/
+[S1] Did you hear that sound at the end of the tape?
+[S2] The little click? I thought it was the recorder.
+[S1] Listen again. Just after the click.
+[S2] Oh. Someone is playing the piano.
 ```
 
-Reference library:
+Dia2 returns a complete 24 kHz WAV, up to 120 seconds. Use MOSS-TTSD if you need a separate reference for each speaker. Studio 3 removes the original Dia 1.6B adapter. Existing downloads and recordings are left in place.
 
-```text
-~/.mlx-tts-studio/refs
+## External storage
+
+Before downloading, add a mounted volume to the project’s `.env` file and restart Studio. Replace the example with the name of your disk.
+
+```dotenv
+MLX_TTS_MODEL_VOLUME=/Volumes/MySSD
 ```
 
-The System Info panel shows loaded model state, cache status, app URL, and counts.
+Fish, MOSS, OmniVoice, Voxtral and Pocket use **MLX Studio/huggingface/hub** on that disk. Together they take about **45.15 GB**, including the [MOSS codec](https://huggingface.co/OpenMOSS-Team/MOSS-Audio-Tokenizer). Other engines keep their usual Hugging Face cache. Existing files stay where they are.
 
----
+Click **Downloads** in the status bar for transfer speed, sizes and progress. When the disk is disconnected, Studio blocks installation and generation for those five engines. Reconnect it and refresh **Models**. Unload the active model before ejecting the disk.
 
-## Project Layout
+## More information
 
-```text
-mlx-tts-studio/
-├── app/
-│   ├── app.py
-│   ├── audio_preprocess.py
-│   ├── config.py
-│   ├── engines.py
-│   ├── index.html
-│   └── static/
-│       ├── dia.js
-│       ├── engine-ui.js
-│       ├── generate.js
-│       ├── help.js
-│       ├── history.js
-│       ├── i18n.js
-│       ├── main.js
-│       ├── preview.js
-│       ├── settings.js
-│       ├── state.js
-│       ├── status.js
-│       ├── style.css
-│       ├── terminal.js
-│       └── waveform.js
-├── Dockerfile
-├── docker-compose.yml
-├── install.sh
-├── run.sh
-└── README.md
-```
-
-The engine registry in `app/engines.py` drives the frontend. Each engine declares capabilities, and the UI builds itself from that registry.
-
----
-
-## Configuration
-
-| Variable | Default | Description |
-|---|---|---|
-| `MLX_TTS_HOST` | `0.0.0.0` | Bind address |
-| `MLX_TTS_PORT` | `7860` | Server port |
-| `MLX_TTS_PORT_RANGE` | `10` | Port scan range |
-| `MLX_TTS_AUDIO_TTL` | `7200` | In-memory audio lifetime in seconds |
-| `MLX_TTS_MAX_AUDIO` | `200` | Max generated audio blobs kept in memory |
-| `MLX_TTS_PREVIEW_TEXT` | `Hello! This is a preview of how I sound.` | Preview text |
-| `MLX_TTS_TEMP_DIR` | system default | Temp directory |
-| `MLX_TTS_REF_DIR` | `~/.mlx-tts-studio/refs` | Reference library path |
-| `MLX_TTS_NO_BROWSER` | unset | Set to `1` to disable auto-open |
-| `MLX_TTS_INSTALL_ESPEAK` | unset | Set to `1` during install for `espeak-ng` |
-
-See `.env.example` for a minimal template.
-
----
-
-## API
-
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/api/health` | Healthcheck |
-| `GET` | `/api/config` | Engine registry and params |
-| `GET` | `/api/status` | Loaded model, system info, counts |
-| `GET` | `/api/cache-status` | Model cache state |
-| `POST` | `/api/cache-open` | Open cached model in Finder |
-| `POST` | `/api/upload-ref` | Upload reference audio |
-| `GET` | `/api/ref/list` | List reference library |
-| `GET` | `/api/ref/{id}/meta` | Get reference metadata |
-| `POST` | `/api/ref/{id}/preprocess` | Reprocess reference |
-| `POST` | `/api/ref/{id}/rename` | Rename reference |
-| `GET` | `/api/ref/{id}/audio` | Stream original or processed reference |
-| `DELETE` | `/api/ref/{id}` | Delete reference |
-| `POST` | `/api/preview` | Preview selected voice |
-| `POST` | `/api/cancel` | Cancel generation |
-| `POST` | `/api/generate` | Main SSE generation endpoint |
-| `GET` | `/api/audio/{id}` | Download generated WAV |
-| `HEAD` | `/api/audio/{id}` | Check whether generated audio still exists |
-
-### SSE states
-
-- `downloading`
-- `loading`
-- `generating`
-- `done`
-- `error`
-- `cancelled`
-
----
-
-## Limitations
-
-- First run downloads are large
-- Only one generation runs at a time
-- No streaming playback during generation
-- `Dia` is English-only
-- `Dia` cloning is shared-prompt guidance, not per-speaker cloning
-- Voice design remains experimental
-- Docker on macOS is slower than native launch
-
----
-
-## Tech Stack
-
-- Backend: [FastAPI](https://fastapi.tiangolo.com/) + [Uvicorn](https://www.uvicorn.org/)
-- Runtime: [MLX](https://github.com/ml-explore/mlx) via [mlx-audio](https://github.com/lucasnewman/mlx-audio)
-- Models: [Qwen3-TTS](https://huggingface.co/collections/mlx-community/qwen3-tts-12hz-685b6b6d1a30db10067f70f0), [Kokoro](https://huggingface.co/mlx-community/Kokoro-82M-bf16), [Dia](https://huggingface.co/mlx-community/Dia-1.6B)
-- Frontend: vanilla ES modules
-- Transport: Server-Sent Events
-- Audio UI: Web Audio API + Canvas
-
----
-
-## License
-
-This project uses the [MIT License](LICENSE).
-
-The bundled model integrations point to external model repositories. Check each model license before commercial use.
-
----
-
-<p align="center">Made with ❤️ by <a href="https://github.com/ch1ppyone">ch1ppyone</a></p>
+- [Settings, storage paths and local API](docs/reference.md) · [Release notes](CHANGELOG.md) · [Build and test](docs/reference.md#development)
+- [Validation notes](reports/validation-3.0.md) cover the tested checkpoints, reference modes and limits of the checks.
+- [MIT](LICENSE) covers the project code. Each model and codec has its own terms. See the linked model cards before distributing audio or using a model commercially.

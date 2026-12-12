@@ -1,3 +1,4 @@
+import { icon } from './icons.js';
 import { S } from './state.js';
 import { $, $$, esc, collapseEl, debounce } from './dom.js';
 import { t } from './i18n.js';
@@ -54,20 +55,37 @@ export function buildEngineTabs() {
     btn.className = 'engine-tab' + (id === S.currentEngine ? ' active' : '');
     btn.dataset.engine = id;
     const color = eng.accent_color || 'var(--accent)';
-    btn.innerHTML = `<span class="engine-icon">${eng.icon || ''}</span><span class="et-name">${esc(eng.label)}</span><div class="et-tags">${(eng.recommended_for || []).map(tag => `<span class="et-tag">${esc(t('tag_' + tag))}</span>`).join('')}</div>`;
+    btn.innerHTML = `<span class="engine-icon">${icon(id)}</span><span class="et-name">${esc(eng.label)}</span>`;
     btn.style.setProperty('--tab-color', color);
-    btn.onclick = () => switchEngine(id);
+    btn.onclick = () => {
+      if (id !== S.currentEngine) switchEngine(id);
+      window.dispatchEvent(new Event('tts:engine-picked'));
+    };
     wrap.appendChild(btn);
   }
 }
 
 export function switchEngine(id) {
   const prevEngine = S.currentEngine;
+  if (prevEngine !== id) {
+    $('#voice-filter').value = '';
+    if (S.langChip !== 'all' && !S.CFG.engines[id].voices.some(v => v.lang === S.langChip)) saveLangChip('all');
+  }
   const currentTextEl = $('#text');
   if (currentTextEl) saveDraftForEngine(prevEngine, currentTextEl.value || '');
   saveEngine(id);
   const eng = S.CFG.engines[id];
   const cap = eng.capabilities || {};
+
+  $('#active-engine').textContent = eng.label;
+  const copyCLIButton = $('#copy-cli-btn');
+  if (copyCLIButton) copyCLIButton.style.display = id === 'dia2' || eng.runtime ? 'none' : '';
+
+  const streamInput = $('#stream-audio');
+  if (streamInput) {
+    streamInput.disabled = cap.streaming === false;
+    streamInput.parentElement.style.display = cap.streaming === false ? 'none' : '';
+  }
 
   $$('.engine-tab').forEach(b => b.classList.toggle('active', b.dataset.engine === id));
   const color = eng.accent_color || 'var(--accent)';
@@ -115,7 +133,11 @@ export function switchEngine(id) {
 
   updateDiaToolbar(!!cap.dialogue_mode);
   updateDiaEditor(!!cap.dialogue_editor);
-  updateDiaSpeakerConfig(!!cap.dialogue_mode);
+  updateDiaSpeakerConfig(id === 'dia2');
+  $('#moss-second').hidden = id !== 'moss';
+  $('#ref-text').parentElement.hidden = id === 'moss';
+  $('#ref-audio-label').textContent = t(id === 'moss' ? 'moss_first' : 'ref_audio');
+  if (id === 'moss') loadSecondVoice();
 
   buildModelSelect(eng);
   buildParamsRow(eng);
@@ -138,6 +160,7 @@ export function switchEngine(id) {
   updateModelId();
   updateCacheBadge();
   restorePerEngine(id, eng);
+  updateFavBtn();
   if (cap.dialogue_mode && S.diaEditorMode) updateDiaEditor(true);
   updateDiaPreview();
   syncKokoroLangToVoice();
@@ -175,11 +198,17 @@ function buildTypeCards(types) {
   if (!container) return;
   container.innerHTML = '';
   for (const tc of types) {
-    const el = document.createElement('div');
+    const el = document.createElement('button');
     el.className = 'type-card' + (tc.id === S.currentType ? ' active' : '');
     el.dataset.type = tc.id;
-    el.innerHTML = `<div class="tc-name" data-t="${tc.label_key}">${t(tc.label_key)}</div><div class="tc-desc" data-t="${tc.desc_key}">${t(tc.desc_key)}</div>`;
-    el.onclick = () => setType(tc.id);
+    el.textContent = t({CustomVoice:'default_mode', Base:'clone_mode', VoiceDesign:'design_mode'}[tc.id]);
+    el.title = t(tc.desc_key);
+    el.onclick = () => {
+      if (tc.id === S.currentType) return;
+      setType(tc.id);
+      updateCacheBadge();
+      window.dispatchEvent(new Event('tts:model-scope-change'));
+    };
     container.appendChild(el);
   }
 }
@@ -343,6 +372,7 @@ export function buildParamsRow(eng) {
       opt.textContent = l.label;
       sel.appendChild(opt);
     }
+    if (eng.default_language) sel.value = eng.default_language;
     sel.onchange = () => saveLang(S.currentEngine, sel.value);
     wrap.appendChild(sel);
     row.appendChild(wrap);
@@ -351,13 +381,14 @@ export function buildParamsRow(eng) {
   const defaults = eng.default_params || {};
   for (const pid of (eng.params || [])) {
     if (['temperature', 'top_p', 'top_k', 'repetition_penalty', 'max_tokens'].includes(pid)) continue;
-    const pd = S.CFG.params[pid];
+    const pd = { ...S.CFG.params[pid], ...(eng.param_overrides?.[pid] || {}) };
     if (!pd) continue;
     const defVal = defaults[pid] !== undefined ? defaults[pid] : pd.default;
     const wrap = document.createElement('div');
     wrap.className = 'ctrl';
     const lbl = document.createElement('label');
-    lbl.textContent = pd.label;
+    const translated = t('param_' + pid);
+    lbl.textContent = translated === 'param_' + pid ? pd.label : translated;
     lbl.htmlFor = 'param-' + pid;
     wrap.appendChild(lbl);
     const inp = document.createElement('input');
@@ -393,7 +424,7 @@ export function buildAdvanced(eng, cap) {
   const defaults = eng.default_params || {};
   const advParams = (eng.params || []).filter(p => ['temperature', 'top_p', 'top_k', 'repetition_penalty', 'max_tokens'].includes(p));
   for (const pid of advParams) {
-    const pd = S.CFG.params[pid];
+    const pd = { ...S.CFG.params[pid], ...(eng.param_overrides?.[pid] || {}) };
     if (!pd) continue;
     const defVal = defaults[pid] !== undefined ? defaults[pid] : pd.default;
     const wrap = document.createElement('div');
@@ -443,13 +474,14 @@ export function buildAdvanced(eng, cap) {
 
   if (details) {
     const hasAdvancedControls = body.children.length > 0;
-    const forceHideAdvanced = S.currentEngine === 'dia';
-    details.hidden = forceHideAdvanced || !hasAdvancedControls;
-    if (forceHideAdvanced || !hasAdvancedControls) details.open = false;
+    details.hidden = !hasAdvancedControls;
+    if (!hasAdvancedControls) details.open = false;
   }
 }
 
 export function updateModelId() {
+  const cardLink = $('#model-card-link');
+  if (cardLink) cardLink.href = `https://huggingface.co/${getActiveModel()}`;
   const sel = $('#sel-model');
   const modelIdEl = $('#model-id');
   if (sel && modelIdEl) modelIdEl.textContent = sel.value || '';
@@ -514,4 +546,28 @@ function updateFavBtn() {
   const isFav = S.favorites.includes(sel.value);
   btn.textContent = isFav ? '\u2605' : '\u2606';
   btn.title = isFav ? t('voice_unfavorited') : t('voice_favorited');
+}
+
+let voiceRequest = 0;
+export async function loadSecondVoice(selected = $('#moss-ref').value) {
+  const request = ++voiceRequest;
+  const field = $('#moss-ref');
+  field.replaceChildren(new Option(t('auto_voice'),''));
+  field.disabled = true;
+  try {
+    const response = await fetch('/api/ref/list');
+    if (!response.ok) throw new Error(response.statusText);
+    const {items} = await response.json();
+    if (request !== voiceRequest) return;
+    for (const item of items) {
+      field.add(new Option(item.display_name || item.filename || item.ref_id, item.ref_id));
+    }
+    field.value = selected;
+    if (field.selectedIndex < 0) field.selectedIndex = 0;
+    field.dispatchEvent(new Event('change', {bubbles:true}));
+  } catch (e) {
+    if (request === voiceRequest) field.replaceChildren(new Option(e.message,''));
+  } finally {
+    if (request === voiceRequest) field.disabled = false;
+  }
 }

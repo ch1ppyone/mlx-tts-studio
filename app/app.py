@@ -1,7 +1,13 @@
 import os
+import wave
+
 os.environ["HF_HUB_DISABLE_XET"] = "1"
 
 import asyncio
+import base64
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from functools import partial
 import io
 import json
 import mimetypes
@@ -15,9 +21,8 @@ from typing import Optional
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
-from fastapi.responses import HTMLResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.middleware.cors import CORSMiddleware
 
 from audio_preprocess import (
     build_passthrough_report,
@@ -27,46 +32,78 @@ from audio_preprocess import (
     probe_audio,
 )
 from config import (
-    HOST, PORT, PORT_RANGE, AUDIO_TTL, TEMP_DIR,
-    PREVIEW_TEXT, MAX_AUDIO_STORE, APP_DIR, STATIC_DIR,
-    VERSION, HF_CACHE_DIR, AUTO_OPEN_BROWSER, REF_DIR,
+    HOST,
+    PORT,
+    PORT_RANGE,
+    TEMP_DIR,
+    PREVIEW_TEXT,
+    APP_DIR,
+    STATIC_DIR,
+    VERSION,
+    HF_CACHE_DIR,
+    MODEL_VOLUME,
+    AUTO_OPEN_BROWSER,
+    REF_DIR,
+    AUDIO_DIR,
+    MAX_UPLOAD_BYTES,
+    MAX_PENDING_JOBS,
+    GENERATION_TIMEOUT,
 )
 from engines import ENGINES, PARAM_DEFS, build_generate_kwargs
+from schemas import GenerationRequest, PreviewRequest, CancelRequest
+from storage import AudioLibrary, MergeRequest
+import model_manager
+from extra_engines import EXTRA_ENGINES, MOSS_CODEC, REQUIRED
 
-app = FastAPI(title="MLX TTS Studio")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+
+@asynccontextmanager
+async def lifespan(app):
+    yield
+    for job in _jobs.values():
+        job["cancel"].set()
+    tasks = (
+        [j["task"] for j in list(_jobs.values()) if j["task"]]
+        + list(_preview_tasks)
+        + list(_cleanup_tasks)
+        + list(_maintenance)
+    )
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
+    _executor.shutdown(wait=True)
+
+
+app = FastAPI(title="MLX TTS Studio", version=VERSION, lifespan=lifespan)
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 _model = None
 _model_key: Optional[tuple[str, str]] = None
 _gen_lock = asyncio.Lock()
-_audio_store: dict[str, tuple[bytes, float, dict]] = {}
+_library = AudioLibrary(AUDIO_DIR)
+_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="mlx-inference")
+_jobs: dict[str, dict] = {}
+_maintenance: set[asyncio.Task] = set()
 _ref_dir = str(REF_DIR)
 _ref_store: dict[str, dict] = {}
 _ref_index_path = os.path.join(_ref_dir, "_refs_index.json")
 _preview_cache: dict[str, bytes] = {}
-_cancel = threading.Event()
 _start_time = time.time()
 
 Path(_ref_dir).mkdir(parents=True, exist_ok=True)
 
 
+def _cache_for(repo):
+    if MODEL_VOLUME is None or repo not in REQUIRED:
+        return HF_CACHE_DIR
+    return model_manager.external_cache(MODEL_VOLUME)
+
+
 def _model_cache_state(repo: str) -> str:
+    if _cache_for(repo) is None:
+        return "offline"
     if _model is not None and _model_key and _model_key[1] == repo:
         return "loaded"
-    dir_name = "models--" + repo.replace("/", "--")
-    snap_dir = HF_CACHE_DIR / dir_name / "snapshots"
-    if snap_dir.is_dir():
-        try:
-            if any(snap_dir.iterdir()):
-                return "cached"
-        except OSError:
-            pass
+    if _model_cache_snapshot_dir(repo):
+        return "cached"
     return "not_cached"
 
 
@@ -89,29 +126,68 @@ def _system_specs() -> dict:
             )
             if mem.returncode == 0:
                 mem_bytes = int(mem.stdout.strip())
-                ram_gb = round(mem_bytes / (1024 ** 3))
+                ram_gb = round(mem_bytes / (1024**3))
     except Exception:
         pass
     return {"cpu": cpu, "ram_gb": ram_gb}
 
 
 def _model_cache_snapshot_dir(repo: str) -> Optional[Path]:
-    dir_name = "models--" + repo.replace("/", "--")
-    snap_dir = HF_CACHE_DIR / dir_name / "snapshots"
+    cache = _cache_for(repo)
+    if cache is None:
+        return None
+    if repo == EXTRA_ENGINES["moss"]["default_model"] and not _model_cache_snapshot_dir(MOSS_CODEC):
+        return None
+    snap_dir = model_manager.folder(cache, repo) / "snapshots"
     if not snap_dir.is_dir():
         return None
     try:
-        snapshots = [p for p in snap_dir.iterdir() if p.is_dir()]
+        snapshots = [
+            p for p in snap_dir.iterdir() if p.is_dir() and _complete(repo, p)
+        ]
     except OSError:
         return None
     if not snapshots:
         return None
-    snapshots.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    try:
+        main = (snap_dir.parent / "refs/main").read_text().strip()
+    except OSError:
+        main = None
+    snapshots.sort(key=lambda p: (p.name == main, p.stat().st_mtime), reverse=True)
     return snapshots[0]
+
+
+def _complete(repo, path):
+    return all((path / name).is_file() for name in REQUIRED.get(repo, ())) and _snapshot_has_weights(path)
+
+
+def _snapshot_has_weights(snapshot: Path) -> bool:
+    if "Qwen3-TTS-" in snapshot.parent.parent.name and not (snapshot / "speech_tokenizer/model.safetensors").is_file():
+        return False
+    if "Dia2-" in snapshot.parent.parent.name:
+        return all(
+            (snapshot / name).is_file()
+            for name in ("model.safetensors", "mimi.safetensors")
+        )
+    indexes = list(snapshot.glob("*.safetensors.index.json"))
+    if indexes:
+        try:
+            weights = json.loads(indexes[0].read_text())["weight_map"].values()
+            return bool(weights) and all(
+                (snapshot / name).is_file() for name in weights
+            )
+        except (OSError, KeyError, ValueError):
+            return False
+    return any(
+        p.is_file()
+        for pattern in ("*.safetensors", "*.npz")
+        for p in snapshot.glob(pattern)
+    )
 
 
 def _patch_tqdm(pq: thread_queue.Queue, cancel_ev: threading.Event):
     import tqdm.std
+
     _orig = tqdm.std.tqdm.update
 
     def _patched(self, n=1):
@@ -127,14 +203,18 @@ def _patch_tqdm(pq: thread_queue.Queue, cancel_ev: threading.Event):
                 pct = int(self.n / total * 100)
                 if total > 10_000_000:
                     g = total / 1e9
-                    detail = (f"{self.n / 1e9:.2f}/{g:.2f} GB" if g >= 1
-                              else f"{self.n / 1e6:.0f}/{total / 1e6:.0f} MB")
+                    detail = (
+                        f"{self.n / 1e9:.2f}/{g:.2f} GB"
+                        if g >= 1
+                        else f"{self.n / 1e6:.0f}/{total / 1e6:.0f} MB"
+                    )
                 else:
                     detail = f"{self.n}/{int(total)}"
                 if desc:
                     detail = f"{desc} {detail}"
-                pq.put_nowait({"detail": detail, "pct": pct,
-                               "log": log_line, "key": key})
+                pq.put_nowait(
+                    {"detail": detail, "pct": pct, "log": log_line, "key": key}
+                )
             elif log_line.strip():
                 pq.put_nowait({"log": log_line, "key": key})
         except Exception:
@@ -144,18 +224,53 @@ def _patch_tqdm(pq: thread_queue.Queue, cancel_ev: threading.Event):
     return lambda: setattr(tqdm.std.tqdm, "update", _orig)
 
 
+def _unload_sync():
+    global _model, _model_key
+    if _model is not None:
+        _model = _model_key = None
+        import mlx.core as mx
+        mx.clear_cache()
+
+
 def _load_model_sync(engine_id: str, repo: str):
     global _model, _model_key
     key = (engine_id, repo)
     if _model is not None and _model_key == key:
         return _model
-    if _model is not None:
-        del _model
-        _model = None
-        import mlx.core as mx
-        mx.clear_cache()
+    _unload_sync()
     from mlx_audio.tts import load
-    _model = load(repo)
+
+    cached_path = _model_cache_snapshot_dir(repo)
+    if engine_id == "dia2":
+        from dia2_runtime import Dia2Runtime
+
+        if not cached_path:
+            from huggingface_hub import snapshot_download
+
+            cached_path = Path(
+                snapshot_download(
+                    repo, allow_patterns=["*.safetensors", "*.json", "*.txt"]
+                )
+            )
+        _model = Dia2Runtime(cached_path)
+        _model_key = key
+        return _model
+    if engine_id in EXTRA_ENGINES:
+        if cached_path is None:
+            raise ValueError(f"Install {repo} in Models first")
+        cfg = EXTRA_ENGINES[engine_id]
+        _model = load(cached_path, model_type=cfg["runtime"], lazy=engine_id == "moss")
+        _model_key = key
+        return _model
+    runtime_type = {
+        "qwen3": "qwen3_tts",
+        "kokoro": "kokoro",
+        "chatterbox": "chatterbox",
+        "voxcpm2": "voxcpm2",
+    }[engine_id]
+    # Reuse complete weights without a Hub revision lookup on every switch.
+    # Explicit architecture also supports older cached configs without model_type.
+    _model = load(cached_path or repo, model_type=runtime_type)
     _model_key = key
     return _model
 
@@ -164,19 +279,35 @@ def _generate_sync(
     engine_id: str,
     model,
     body: dict,
-    ref_audio_path: Optional[str] = None,
+    ref_audio_path: str | list[str] | None = None,
     ref_text: Optional[str] = None,
+    cancel_event: Optional[threading.Event] = None,
+    emit=None,
 ) -> tuple[bytes, dict]:
+    if engine_id == "dia2":
+        return model.generate_wav(body, ref_audio_path, ref_text, cancel_event)
+
     import mlx.core as mx
     from mlx_audio.audio_io import write as audio_write
 
+    mx.reset_peak_memory()
     kw = build_generate_kwargs(engine_id, model, body)
+    if engine_id == "moss":
+        codec = _model_cache_snapshot_dir(MOSS_CODEC)
+        if not codec:
+            raise ValueError("MOSS audio tokenizer unavailable")
+        kw["audio_tokenizer_source"] = str(codec)
 
-    if ref_audio_path:
+    if engine_id == "moss" and ref_audio_path:
+        kw["ref_audio"] = ref_audio_path
+    elif ref_audio_path:
         from mlx_audio.utils import load_audio
+
         normalize = getattr(model, "model_type", "") == "spark"
         kw["ref_audio"] = load_audio(
-            ref_audio_path, sample_rate=model.sample_rate, volume_normalize=normalize,
+            ref_audio_path,
+            sample_rate=model.sample_rate,
+            volume_normalize=normalize,
         )
         if ref_text:
             kw["ref_text"] = ref_text
@@ -186,7 +317,21 @@ def _generate_sync(
 
     parts, stats = [], {}
     for r in results:
+        if cancel_event and cancel_event.is_set():
+            raise InterruptedError("Cancelled")
         parts.append(r.audio)
+        if emit and body.get("stream"):
+            samples = np.asarray(r.audio, dtype=np.float32).squeeze()
+            if samples.ndim > 1:
+                samples = samples.mean(axis=-1)
+            pcm = (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
+            emit(
+                {
+                    "s": "audio_chunk",
+                    "pcm": base64.b64encode(pcm).decode("ascii"),
+                    "sample_rate": model.sample_rate,
+                }
+            )
         try:
             stats = dict(
                 duration=str(r.audio_duration),
@@ -204,18 +349,19 @@ def _generate_sync(
     audio_write(buf, audio, model.sample_rate, format="wav")
     wav = buf.getvalue()
 
+    duration = audio.shape[0] / model.sample_rate
+    stats["duration"] = f"{duration:.2f}"
+    stats["rtf"] = f"{duration / max(time.time() - t0, 0.001):.2f}x"
     stats["total"] = f"{time.time() - t0:.1f}s"
     stats["size"] = f"{len(wav) / 1024 / 1024:.1f} MB"
     return wav, stats
 
 
-def _cleanup_audio():
-    cutoff = time.time() - AUDIO_TTL
-    for k in [k for k, v in _audio_store.items() if v[1] < cutoff]:
-        del _audio_store[k]
-    while len(_audio_store) > MAX_AUDIO_STORE:
-        oldest = min(_audio_store, key=lambda k: _audio_store[k][1])
-        del _audio_store[oldest]
+async def _inference(function, *args):
+    # Model loading, generation and cache disposal always run on the same thread.
+    return await asyncio.get_running_loop().run_in_executor(
+        _executor, partial(function, *args)
+    )
 
 
 def _evt(data: dict) -> str:
@@ -240,7 +386,9 @@ def _guess_media_type(path: str) -> str:
 
 def _serialize_ref(entry: dict) -> dict:
     report = entry.get("preprocess_report") or {}
-    display_name = entry.get("display_name") or entry.get("filename") or entry.get("ref_id")
+    display_name = (
+        entry.get("display_name") or entry.get("filename") or entry.get("ref_id")
+    )
     return {
         "ref_id": entry["ref_id"],
         "filename": entry.get("filename"),
@@ -365,7 +513,9 @@ def _load_ref_store() -> None:
         loaded[ref_id] = {
             "ref_id": ref_id,
             "filename": entry.get("filename") or ref_id,
-            "display_name": entry.get("display_name") or entry.get("filename") or ref_id,
+            "display_name": entry.get("display_name")
+            or entry.get("filename")
+            or ref_id,
             "original_path": original_path,
             "processed_path": processed_path,
             "preprocess_status": entry.get("preprocess_status", "none"),
@@ -431,9 +581,12 @@ async def status():
         "model_loaded": loaded,
         "version": VERSION,
         "cache_dir": str(HF_CACHE_DIR),
+        "model_volume": str(MODEL_VOLUME) if MODEL_VOLUME else None,
         "ref_dir": _ref_dir,
         "preview_count": len(_preview_cache),
-        "audio_count": len(_audio_store),
+        "audio_count": _library.count(),
+        "audio_dir": str(AUDIO_DIR),
+        "pending_jobs": len(_jobs),
         "system": _system_specs(),
     }
 
@@ -447,12 +600,104 @@ async def cache_status():
     return result
 
 
+_catalog = {m["id"]: engine for engine, cfg in ENGINES.items() for m in cfg["models"]}
+
+
+def _dependencies(repo):
+    return ENGINES[_catalog[repo]].get("dependencies", ())
+
+
+def _install_model(repo):
+    for item in [*_dependencies(repo), repo]:
+        cache = _cache_for(item)
+        if cache is None:
+            raise ValueError(f"Connect {MODEL_VOLUME}")
+        result = model_manager.install(cache, item, partial(_complete, item))
+    return result
+
+
+def _inspect_models():
+    groups = {}
+    for repo in _catalog:
+        groups.setdefault(_cache_for(repo), []).append(repo)
+    summary = {"items": [], "volumes": {}}
+    for cache, repos in groups.items():
+        name = MODEL_VOLUME.name if MODEL_VOLUME and cache != HF_CACHE_DIR else "Mac"
+        info = model_manager.inspect_cache(cache, repos, _model_cache_snapshot_dir, _model_key, _dependencies)
+        summary["volumes"][name] = info["free_bytes"]
+        if cache == HF_CACHE_DIR:
+            summary["free_bytes"] = info["free_bytes"]
+        for item in info["items"]:
+            item.update(volume=name, offline=cache is None)
+            summary["items"].append(item)
+    return summary
+
+
+@app.get("/api/models")
+async def models():
+    return await asyncio.to_thread(_inspect_models)
+
+
+@app.post("/api/models")
+async def manage_model(payload: model_manager.ModelAction, request: Request):
+    repo, action = payload.model, payload.action
+    if repo not in _catalog:
+        raise HTTPException(422, "Unknown model")
+    if request.headers.get("x-studio-action") != "models":
+        raise HTTPException(403, "Use the studio model manager")
+    if request.client and request.client.host not in ("127.0.0.1", "::1", "testclient"):
+        raise HTTPException(403, "Manage models on this Mac")
+    if action == "check":
+        try:
+            info = await asyncio.to_thread(model_manager.latest, repo)
+            for dependency in _dependencies(repo):
+                extra = await asyncio.to_thread(model_manager.latest, dependency)
+                info["bytes"] += extra["bytes"]
+                local = _model_cache_snapshot_dir(dependency)
+                info["dependency_update"] = local is None or local.name != extra["revision"]
+            return info
+        except Exception as exc:
+            raise HTTPException(502, str(exc)) from exc
+
+    if action != "unload" and _cache_for(repo) is None:
+        raise HTTPException(409, f"Connect {MODEL_VOLUME}")
+
+    async def work():
+        async with _gen_lock:
+            if _model_key and _model_key[1] == repo:
+                await _inference(_unload_sync)
+            if action == "unload":
+                return {"ok": True}
+            if action == "remove":
+                for item in [repo, *_dependencies(repo)]:
+                    cache = _cache_for(item)
+                    if cache is None:
+                        raise ValueError(f"Connect {MODEL_VOLUME}")
+                    if item != repo and not model_manager.folder(cache, item).exists():
+                        continue
+                    result = await asyncio.to_thread(model_manager.remove, cache, item)
+            else:
+                result = await asyncio.to_thread(_install_model, repo)
+            _preview_cache.clear()
+            return result
+
+    if _gen_lock.locked() or _jobs or _maintenance:
+        raise HTTPException(409, "Studio is busy")
+    task = asyncio.create_task(work())
+    _maintenance.add(task)
+    task.add_done_callback(_maintenance.discard)
+    try:
+        return await asyncio.shield(task)
+    except Exception as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
 @app.post("/api/cache-open")
 async def cache_open(request: Request):
     body = await request.json()
     model_id = (body or {}).get("model_id")
-    if not model_id:
-        raise HTTPException(400, "model_id is required")
+    if model_id not in _catalog:
+        raise HTTPException(400, "Unknown model")
     target = _model_cache_snapshot_dir(model_id)
     if not target or not target.exists():
         raise HTTPException(404, "Model cache folder not found")
@@ -468,11 +713,26 @@ async def upload_ref(
     file: UploadFile = File(...),
     preprocess_options: Optional[str] = Form(None),
 ):
-    ext = Path(file.filename or "clip.wav").suffix or ".wav"
+    ext = (Path(file.filename or "clip.wav").suffix or ".wav").lower()
+    if ext not in {".wav", ".mp3", ".m4a", ".mp4", ".webm", ".ogg", ".flac", ".aac"}:
+        raise HTTPException(415, "Unsupported audio format")
     ref_id = f"{uuid.uuid4().hex}{ext}"
     fpath = os.path.join(_ref_dir, ref_id)
-    with open(fpath, "wb") as f:
-        f.write(await file.read())
+    try:
+        size = 0
+        with open(fpath, "wb") as f:
+            while chunk := await file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    raise HTTPException(413, "Reference audio exceeds the upload limit")
+                f.write(chunk)
+        if not size:
+            raise HTTPException(400, "Reference audio is empty")
+    except BaseException:
+        Path(fpath).unlink(missing_ok=True)
+        raise
+    finally:
+        await file.close()
 
     opts_payload = None
     if preprocess_options:
@@ -482,7 +742,9 @@ async def upload_ref(
             opts_payload = None
     opts = parse_options(opts_payload)
 
-    processed_path, status, report, stored_opts = _process_reference_file(fpath, opts)
+    processed_path, status, report, stored_opts = await asyncio.to_thread(
+        _process_reference_file, fpath, opts
+    )
 
     entry = {
         "ref_id": ref_id,
@@ -525,7 +787,9 @@ async def ref_list():
             {
                 "ref_id": ref_id,
                 "filename": entry.get("filename") or ref_id,
-                "display_name": entry.get("display_name") or entry.get("filename") or ref_id,
+                "display_name": entry.get("display_name")
+                or entry.get("filename")
+                or ref_id,
                 "created_at": entry.get("created_at", 0),
                 "preprocess_status": entry.get("preprocess_status", "none"),
             }
@@ -548,7 +812,9 @@ async def reprocess_ref(ref_id: str, request: Request):
         raise HTTPException(404, "Original reference audio not found")
 
     prev_processed = entry.get("processed_path")
-    processed_path, status, report, stored_opts = _process_reference_file(source, opts)
+    processed_path, status, report, stored_opts = await asyncio.to_thread(
+        _process_reference_file, source, opts
+    )
 
     entry["processed_path"] = processed_path
     entry["preprocess_status"] = status
@@ -629,185 +895,248 @@ async def delete_ref(ref_id: str):
     return {"ok": True}
 
 
+@app.post("/api/merge")
+async def merge_audio(payload: MergeRequest):
+    try:
+        return await asyncio.to_thread(_library.merge, payload)
+    except FileNotFoundError as exc:
+        raise HTTPException(404, "Clip missing. Regenerate it first.") from exc
+    except (ValueError, wave.Error, EOFError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@app.get("/api/history")
+async def history(engine: Optional[str] = None, model: Optional[str] = None):
+    return {"items": await asyncio.to_thread(_library.history, engine, model)}
+
+
+@app.delete("/api/audio/{audio_id}")
+async def delete_audio(audio_id: str):
+    await asyncio.to_thread(_library.delete, audio_id)
+    return {"ok": True}
+
+
 @app.head("/api/audio/{audio_id}")
 async def head_audio(audio_id: str):
-    entry = _audio_store.get(audio_id)
-    if not entry:
-        raise HTTPException(404, "Audio not found or expired")
+    path = _library.path(audio_id)
+    if not path:
+        raise HTTPException(404, "Audio not found")
     return Response(
-        status_code=200,
-        headers={"Content-Length": str(len(entry[0])), "Content-Type": "audio/wav"},
+        headers={
+            "Content-Length": str(path.stat().st_size),
+            "Content-Type": "audio/wav",
+        }
     )
 
 
 @app.get("/api/audio/{audio_id}")
 async def get_audio(audio_id: str):
-    entry = _audio_store.get(audio_id)
-    if not entry:
-        raise HTTPException(404, "Audio not found or expired")
-    wav = entry[0]
-    return Response(
-        content=wav, media_type="audio/wav",
-        headers={"Content-Disposition": f'attachment; filename="tts_{audio_id[:8]}.wav"'},
+    path = _library.path(audio_id)
+    if not path:
+        raise HTTPException(404, "Audio not found")
+    return FileResponse(
+        path, media_type="audio/wav", filename=f"tts_{audio_id[:8]}.wav"
     )
 
 
 @app.post("/api/preview")
-async def preview_voice(request: Request):
-    body = await request.json()
-    engine_id = body.get("engine", "qwen3")
-    eng = ENGINES.get(engine_id)
-    if not eng:
-        raise HTTPException(400, f"Unknown engine: {engine_id}")
-    cap = eng.get("capabilities", {})
-    if not cap.get("preview"):
-        raise HTTPException(400, f"Engine {engine_id} does not support preview")
-    voice = body.get("voice") or eng.get("default_voice", "")
-    repo = body.get("model") or eng["default_model"]
-    cache_key = f"{engine_id}::{repo}::{voice}"
+async def preview_voice(payload: PreviewRequest):
+    body = payload.model_dump(exclude_none=True)
+    engine_id, repo = payload.engine, payload.model
+    eng = ENGINES[engine_id]
+    voice = payload.voice or eng.get("default_voice", "")
+    cache_key = f"{engine_id}::{repo}::{voice}::{payload.lang_code}"
     if cache_key in _preview_cache:
         return Response(content=_preview_cache[cache_key], media_type="audio/wav")
-    async with _gen_lock:
-        if cache_key in _preview_cache:
-            return Response(content=_preview_cache[cache_key], media_type="audio/wav")
-        try:
-            model = await asyncio.to_thread(_load_model_sync, engine_id, repo)
-            preview_body = {"text": PREVIEW_TEXT, "voice": voice}
-            wav, _ = await asyncio.to_thread(
-                _generate_sync, engine_id, model, preview_body,
-            )
+    if _gen_lock.locked() or _jobs or _maintenance:
+        raise HTTPException(409, "Generation is busy. Try preview after it finishes.")
+
+    # A separate task owns the lock even if the preview client disconnects.
+    async def work():
+        async with _gen_lock:
+            model = await _inference(_load_model_sync, engine_id, repo)
+            preview_body = {**body, "text": PREVIEW_TEXT, "voice": voice}
+            wav, _ = await _inference(_generate_sync, engine_id, model, preview_body)
+            if len(_preview_cache) >= 50:
+                _preview_cache.pop(next(iter(_preview_cache)))
             _preview_cache[cache_key] = wav
-            return Response(content=wav, media_type="audio/wav")
-        except Exception as e:
-            raise HTTPException(500, str(e))
+            return wav
+
+    task = asyncio.create_task(work())
+    _preview_tasks.add(task)
+    task.add_done_callback(_preview_done)
+    try:
+        wav = await asyncio.shield(task)
+        return Response(content=wav, media_type="audio/wav")
+    except Exception as exc:
+        raise HTTPException(500, str(exc)) from exc
+
+
+_preview_tasks: set[asyncio.Task] = set()
+
+
+def _preview_done(task):
+    _preview_tasks.discard(task)
+    if not task.cancelled():
+        task.exception()
 
 
 @app.post("/api/cancel")
-async def cancel_generation():
-    _cancel.set()
-    return {"ok": True}
+async def cancel_generation(payload: CancelRequest):
+    job = _jobs.get(payload.job_id)
+    if job:
+        job["cancel"].set()
+    return {"ok": True, "job_id": payload.job_id}
 
 
 @app.post("/api/generate")
-async def generate(request: Request):
-    body = await request.json()
-    text = (body.get("text") or "").strip()
-    if not text:
-        raise HTTPException(400, "Text is required")
+async def generate(payload: GenerationRequest):
+    body = payload.model_dump(exclude_none=True)
+    engine_id, repo = payload.engine, payload.model
+    if engine_id in EXTRA_ENGINES:
+        if _cache_for(repo) is None:
+            raise HTTPException(409, f"Connect {MODEL_VOLUME}")
+        if not _model_cache_snapshot_dir(repo):
+            raise HTTPException(409, f"Install {repo} in Models first")
+    ref_path = _select_ref_for_generate(payload.ref_id) if payload.ref_id else None
+    if payload.ref_id_2:
+        ref_path = [ref_path, _select_ref_for_generate(payload.ref_id_2)]
+    if _maintenance:
+        raise HTTPException(409, "Model maintenance in progress")
+    if len(_jobs) >= MAX_PENDING_JOBS:
+        raise HTTPException(429, "Generation queue is full")
+    job_id = payload.job_id or uuid.uuid4().hex
+    if job_id in _jobs:
+        raise HTTPException(409, "Job already exists")
+    cancel = threading.Event()
+    # Bound queued audio chunks; a slow browser cannot grow server memory forever.
+    q: asyncio.Queue = asyncio.Queue(maxsize=32)
+    loop = asyncio.get_running_loop()
+    job = {"cancel": cancel, "task": None}
+    _jobs[job_id] = job
 
-    engine_id = body.get("engine", "qwen3")
-    eng = ENGINES.get(engine_id)
-    if not eng:
-        raise HTTPException(400, f"Unknown engine: {engine_id}")
+    def emit(event):
+        if cancel.is_set():
+            raise InterruptedError("Cancelled")
+        future = asyncio.run_coroutine_threadsafe(q.put(event), loop)
+        while True:
+            try:
+                future.result(timeout=0.25)
+                return
+            except TimeoutError:
+                if cancel.is_set():
+                    future.cancel()
+                    raise InterruptedError("Cancelled")
 
-    repo = body.get("model") or eng["default_model"]
-    ref_id = body.get("ref_id")
-    ref_text = body.get("ref_text") or None
-    ref_path = None
-    if ref_id:
-        if not _is_safe_ref_id(ref_id):
-            raise HTTPException(400, "Invalid ref_id")
-        ref_path = _select_ref_for_generate(ref_id)
-
-    q: asyncio.Queue = asyncio.Queue()
-
-    async def _work():
-        _cancel.clear()
+    async def work():
+        acquired = False
         try:
-            cached = _model is not None and _model_key == (engine_id, repo)
-
-            if cached:
+            while not acquired:
+                if cancel.is_set():
+                    raise InterruptedError("Cancelled")
+                try:
+                    await asyncio.wait_for(_gen_lock.acquire(), timeout=0.25)
+                    acquired = True
+                except asyncio.TimeoutError:
+                    continue
+            if cancel.is_set():
+                raise InterruptedError("Cancelled")
+            if _model is not None and _model_key == (engine_id, repo):
                 await q.put({"s": "loading", "cached": True})
                 model = _model
             else:
                 await q.put({"s": "downloading", "detail": "", "pct": 0})
-
-                pq: thread_queue.Queue = thread_queue.Queue()
-                unpatch = _patch_tqdm(pq, _cancel)
+                pq: thread_queue.Queue = thread_queue.Queue(maxsize=128)
+                unpatch = _patch_tqdm(pq, cancel)
                 try:
-                    fut = asyncio.ensure_future(
-                        asyncio.to_thread(_load_model_sync, engine_id, repo)
+                    fut = asyncio.create_task(
+                        _inference(_load_model_sync, engine_id, repo)
                     )
-                    bar_states: dict[str, str] = {}
                     while not fut.done():
                         await asyncio.sleep(0.3)
                         progress = None
-                        while True:
-                            try:
-                                item = pq.get_nowait()
-                            except thread_queue.Empty:
-                                break
-                            if "pct" in item:
-                                progress = {
-                                    "detail": item["detail"],
-                                    "pct": item["pct"],
-                                }
-                            if "log" in item:
-                                bar_states[item["key"]] = item["log"]
-                        if progress or bar_states:
-                            ev: dict = {"s": "downloading"}
-                            if progress:
-                                ev.update(progress)
-                            if bar_states:
-                                ev["logs"] = list(bar_states.values())
-                            await q.put(ev)
+                        while not pq.empty():
+                            progress = pq.get_nowait()
+                        if progress and not cancel.is_set():
+                            await q.put({"s": "downloading", **progress})
                     model = await fut
                 finally:
                     unpatch()
-
-            if _cancel.is_set():
-                await q.put({"s": "cancelled"})
-                return
-
+            if cancel.is_set():
+                raise InterruptedError("Cancelled")
             await q.put({"s": "generating"})
-            gen_pq: thread_queue.Queue = thread_queue.Queue()
-            unpatch = _patch_tqdm(gen_pq, _cancel)
-            try:
-                fut = asyncio.ensure_future(
-                    asyncio.to_thread(
-                        _generate_sync, engine_id, model, body, ref_path, ref_text,
-                    )
-                )
-                while not fut.done():
-                    await asyncio.sleep(0.1)
-                    while True:
-                        try:
-                            gen_pq.get_nowait()
-                        except thread_queue.Empty:
-                            break
-                wav, stats = await fut
-            finally:
-                unpatch()
-
-            if _cancel.is_set():
-                await q.put({"s": "cancelled"})
-                return
-
-            aid = uuid.uuid4().hex[:16]
-            _audio_store[aid] = (wav, time.time(), stats)
-            _cleanup_audio()
-
+            wav, stats = await _inference(
+                _generate_sync,
+                engine_id,
+                model,
+                body,
+                ref_path,
+                payload.ref_text,
+                cancel,
+                emit,
+            )
+            if cancel.is_set():
+                raise InterruptedError("Cancelled")
+            if stats.get("mem"):
+                stats["measured"] = True
+            settings = {k: v for k, v in body.items() if k != "job_id"}
+            aid = await asyncio.to_thread(_library.save, wav, settings, stats)
             await q.put({"s": "done", "id": aid, "stats": stats})
         except InterruptedError:
             await q.put({"s": "cancelled"})
         except Exception as exc:
             await q.put({"s": "error", "m": str(exc)})
+        finally:
+            if acquired:
+                _gen_lock.release()
+            _jobs.pop(job_id, None)
 
-    async def _sse():
-        async with _gen_lock:
-            task = asyncio.create_task(_work())
+    async def sse():
+        # Timeout includes time spent waiting in the queue.
+        deadline = loop.time() + GENERATION_TIMEOUT
+        task = asyncio.create_task(work())
+        job["task"] = task
+        try:
+            yield _evt({"s": "queued", "job_id": job_id})
             while True:
+                remaining = deadline - loop.time()
+                if remaining <= 0:
+                    cancel.set()
+                    yield _evt({"s": "error", "m": "Generation timed out"})
+                    break
                 try:
-                    ev = await asyncio.wait_for(q.get(), timeout=600)
+                    event = await asyncio.wait_for(q.get(), timeout=min(1, remaining))
                 except asyncio.TimeoutError:
-                    yield _evt({"s": "error", "m": "Timed out (10 min)"})
+                    yield ": heartbeat\n\n"
+                    continue
+                yield _evt({**event, "job_id": job_id})
+                if event["s"] in {"done", "error", "cancelled"}:
                     break
-                yield _evt(ev)
-                if ev["s"] in ("done", "error", "cancelled"):
-                    break
-            await task
+        finally:
+            cancel.set()
 
-    return StreamingResponse(_sse(), media_type="text/event-stream")
+            # Keep consuming until the worker exits, retaining its model lock.
+            # Cancelling to_thread/run_in_executor does not stop native inference.
+            async def drain():
+                while not task.done():
+                    try:
+                        await asyncio.wait_for(q.get(), timeout=0.25)
+                    except asyncio.TimeoutError:
+                        pass
+                await task
+
+            cleanup = asyncio.create_task(drain())
+            _cleanup_tasks.add(cleanup)
+            cleanup.add_done_callback(_cleanup_tasks.discard)
+
+    return StreamingResponse(
+        sse(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
+_cleanup_tasks: set[asyncio.Task] = set()
 
 
 def _print_banner(port: int, first_run_hint: bool):
@@ -820,10 +1149,11 @@ def _print_banner(port: int, first_run_hint: bool):
     print()
     print(f"  \033[1mLocal:\033[0m   {url}")
     print(f"  \033[1mCache:\033[0m   {HF_CACHE_DIR}")
+    if MODEL_VOLUME:
+        print(f"  External models   {model_manager.external_cache(MODEL_VOLUME) or f'{MODEL_VOLUME} (offline)'}")
     print()
     if first_run_hint:
-        print("  \033[33mFirst run detected. Models will be downloaded")
-        print("  on first generation (~1\u20133 GB per model).\033[0m")
+        print("  \033[33mOpen Models to check sizes and install a checkpoint.\033[0m")
         print()
     print("  Press \033[1mCtrl+C\033[0m to stop the server.")
     print(f"  {'=' * W}")
@@ -836,7 +1166,7 @@ if __name__ == "__main__":
     import uvicorn
 
     any_cached = any(
-        _model_cache_state(m["id"]) != "not_cached"
+        _model_cache_state(m["id"]) in {"cached", "loaded"}
         for eng in ENGINES.values()
         for m in eng["models"]
     )
@@ -844,6 +1174,7 @@ if __name__ == "__main__":
     port = PORT
     for p in range(port, port + PORT_RANGE):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind((HOST, p))
                 port = p
@@ -854,6 +1185,8 @@ if __name__ == "__main__":
     _print_banner(port, first_run_hint=not any_cached)
 
     if AUTO_OPEN_BROWSER:
-        threading.Timer(1.2, lambda: webbrowser.open(f"http://localhost:{port}")).start()
+        threading.Timer(
+            1.2, lambda: webbrowser.open(f"http://localhost:{port}")
+        ).start()
 
     uvicorn.run(app, host=HOST, port=port, log_level="warning")

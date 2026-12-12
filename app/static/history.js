@@ -1,13 +1,15 @@
 import { S } from './state.js';
 import { $, esc } from './dom.js';
 import { t } from './i18n.js';
-import { switchEngine, setType, getEngineColor } from './engine-ui.js';
+import { switchEngine, setType } from './engine-ui.js';
+import { updateDiaEditor, updateDiaPreview } from './dia.js';
+import { icon } from './icons.js';
 import { saveDraft } from './settings.js';
 
 const HISTORY_KEY = 'tts-history';
 const MAX_HISTORY = 50;
 
-let audioAvailCache = {};
+
 
 export function getHistoryScope(engineId, modelId) {
   return `${engineId || ''}::${modelId || ''}`;
@@ -26,13 +28,30 @@ function getScopedHistory() {
   });
 }
 
-export function loadHistory() {
+export async function loadHistory() {
   try {
     S.genHistory = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
   } catch (_) {
     S.genHistory = [];
   }
-  audioAvailCache = {};
+  try {
+    const response = await fetch('/api/history');
+    if (!response.ok) throw new Error('History unavailable');
+    const { items } = await response.json();
+    const ids = new Set(items.map(item => item.id));
+    // Only pre-1.1 IDs belong to browser-only history. Server deletions must
+    // not resurrect newer entries from another tab's localStorage snapshot.
+    S.resultByScope = {};
+    S.genHistory = [...items, ...S.genHistory.filter(item => /^[a-f0-9]{16}$/.test(item.id) && !ids.has(item.id))];
+    S.genHistory.sort((a, b) => b.ts - a.ts);
+    for (const item of S.genHistory) {
+      const scope = getHistoryScope(item.settings?.engine, item.settings?.model);
+      if (!S.resultByScope[scope] && ids.has(item.id) && item.available !== false) {
+        S.resultByScope[scope] = { audioId: item.id, stats: item.stats };
+      }
+    }
+  } catch (_) { /* Cached metadata remains usable when the server is unavailable. */ }
+
 }
 
 export function saveHistory() {
@@ -73,74 +92,46 @@ export function addToHistory(audioId, stats, settingsOverride = null) {
     settings: s,
     stats: stats || {},
   });
-  if (S.genHistory.length > MAX_HISTORY) S.genHistory.length = MAX_HISTORY;
   saveHistory();
   renderHistory();
 }
 
-export async function renderHistory() {
+export function renderHistory() {
   const wrap = $('#history-list');
   if (!wrap) return;
-  const scopedHistory = getScopedHistory();
-  if (!scopedHistory.length) {
-    wrap.innerHTML = `<div class="hist-empty" data-t="hist_empty">${t('hist_empty')}</div>`;
+  const recent = getScopedHistory().slice(0, 4);
+  $('#clear-history').hidden = !recent.length;
+  wrap.replaceChildren();
+  if (!recent.length) {
+    wrap.innerHTML = `<div class="hist-empty">${icon('history')}${esc(t('hist_empty'))}</div>`;
     return;
   }
-
-  const checks = scopedHistory.map(h => checkAudio(h.id));
-  const avails = await Promise.all(checks);
-
-  let html = '';
-  for (let i = 0; i < scopedHistory.length; i++) {
-    const h = scopedHistory[i];
-    const s = h.settings || {};
-    const engCfg = S.CFG.engines[s.engine];
-    const engLabel = engCfg ? engCfg.label : s.engine;
-    const color = getEngineColor(s.engine);
-    const date = new Date(h.ts).toLocaleString();
-    const textSnip = esc((s.text || '').substring(0, 100));
-    const audioAvail = avails[i];
-
-    html += `<div class="hist-item" style="border-left:3px solid ${color}">`;
-    html += `<div class="hist-meta">`;
-    html += `<span class="hist-badge" style="background:${color}">${esc(engLabel)}</span>`;
-    if (s.voice) html += `<span class="hist-voice">${esc(s.voice)}</span>`;
-    html += `</div>`;
-    html += `<div class="hist-text">${textSnip}</div>`;
-
-    if (audioAvail) {
-      html += `<audio controls preload="none" src="/api/audio/${h.id}"></audio>`;
-    } else {
-      html += `<div class="hist-expired" data-t="hist_expired">${t('hist_expired')}</div>`;
+  recent.forEach((h,i) => {
+    const row = document.createElement('div');
+    row.className = 'take';
+    const available = h.available !== false && /^[a-f0-9]{32}$/.test(h.id);
+    const date = new Date(h.ts).toLocaleString(S.lang,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    row.innerHTML = `<button class="take-play" ${available ? '' : 'disabled'} aria-label="${t('listen')}">${icon('play')}</button>
+      <div class="take-info"><p>${esc(h.settings.text.slice(0,120))}</p><small>${esc(h.settings.voice || S.CFG.engines[S.currentEngine].label)} · ${esc(date)}</small></div>
+      <span>${available ? Number(h.stats?.duration || 0).toFixed(1)+' s' : t('hist_expired')}</span>
+      <button class="link-btn repeat">${t('repeat')}</button>`;
+    if (available) {
+      const player = new Audio();
+      player.preload = 'none';
+      player.src = '/api/audio/' + h.id;
+      row.append(player);
+      const play = row.querySelector('.take-play');
+      play.onclick = () => player.paused ? player.play() : player.pause();
+      player.onplay = () => { play.innerHTML = icon('pause'); };
+      player.onpause = () => { play.innerHTML = icon('play'); };
     }
-
-    html += `<div class="hist-actions"><span class="hist-time">${date}</span>`;
-    html += `<button class="hist-btn" onclick="window._repeatHist(${i})">${t('repeat')}</button>`;
-    html += `<button class="hist-btn" onclick="window._refillHist(${i})">${t('hist_refill')}</button>`;
-    html += `<button class="hist-btn del" onclick="window._deleteHist(${i})">${t('delete')}</button>`;
-    html += `</div></div>`;
-  }
-
-  const clearBtn = scopedHistory.length > 0
-    ? `<button class="hist-clear-btn" onclick="window._clearHist()">${t('hist_clear')}</button>`
-    : '';
-  wrap.innerHTML = html + clearBtn;
-}
-
-async function checkAudio(id) {
-  if (!id) return false;
-  if (id in audioAvailCache) return audioAvailCache[id];
-  try {
-    const resp = await fetch(`/api/audio/${id}`, { method: 'HEAD' });
-    audioAvailCache[id] = resp.ok;
-    return resp.ok;
-  } catch (_) {
-    audioAvailCache[id] = false;
-    return false;
-  }
+    row.querySelector('.repeat').onclick = () => repeatHist(i);
+    wrap.append(row);
+  });
 }
 
 export function repeatHist(i) {
+  window.dispatchEvent(new Event('tts:edit-draft'));
   const h = getScopedHistory()[i];
   if (!h) return;
   const s = h.settings || {};
@@ -161,6 +152,7 @@ export function repeatHist(i) {
     const cc = $('#char-count');
     if (cc) cc.textContent = s.text.length;
     saveDraft(s.text);
+    if (S.CFG.engines[S.currentEngine].capabilities.dialogue_editor) { updateDiaEditor(true); updateDiaPreview(); }
   }
   const langSel = $('#sel-lang');
   if (langSel && s.lang_code) langSel.value = s.lang_code;
@@ -176,44 +168,34 @@ export function repeatHist(i) {
     }
   }
   const instrEl = document.getElementById('instruct');
-  if (instrEl) instrEl.value = s.instruct || '';
+  if (instrEl) {
+    const prefix = s.emotion ? s.emotion + '. ' : '';
+    const instruction = s.instruct || '';
+    instrEl.value = instruction === s.emotion ? '' : instruction.startsWith(prefix) ? instruction.slice(prefix.length) : instruction;
+  }
+  const designEl = document.getElementById('voice-desc');
+  if (designEl && s.type === 'VoiceDesign') designEl.value = s.instruct || '';
   const emotionEl = $('#emotion');
   if (emotionEl) emotionEl.value = s.emotion || '';
+  window.dispatchEvent(new CustomEvent('tts:restore-reference', { detail: s }));
   window.dispatchEvent(new CustomEvent('tts:model-scope-change'));
 }
 
-export function refillHist(i) {
-  const h = getScopedHistory()[i];
-  if (!h) return;
-  const s = h.settings || {};
-  const textEl = $('#text');
-  if (textEl && s.text) {
-    textEl.value = s.text;
-    const cc = $('#char-count');
-    if (cc) cc.textContent = s.text.length;
-    saveDraft(s.text);
-  }
-}
-
-export function deleteHist(i) {
-  const h = getScopedHistory()[i];
-  if (!h) return;
-  const actualIdx = S.genHistory.findIndex(item => item.id === h.id && item.ts === h.ts);
-  if (actualIdx < 0) return;
-  S.genHistory.splice(actualIdx, 1);
-  if (h.id) delete audioAvailCache[h.id];
-  saveHistory();
-  renderHistory();
-}
-
-export function clearAllHist() {
-  if (!confirm(t('hist_clear_confirm'))) return;
+export async function clearAllHist() {
+  if (!confirm(t('hist_clear_confirm') + '\n' + $('#sel-model').value)) return;
   const scoped = getScopedHistory();
+  try {
+    for (const item of scoped) {
+      const response = await fetch(`/api/audio/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error('Failed to delete audio');
+      S.genHistory = S.genHistory.filter(h => h.id !== item.id);
+    }
+  } catch (error) { window.alert(error.message); saveHistory(); renderHistory(); return; }
+  delete S.resultByScope[getCurrentScope()];
+  window.dispatchEvent(new CustomEvent('tts:model-scope-change'));
   const scopedIds = new Set(scoped.map(h => `${h.id}:${h.ts}`));
   S.genHistory = S.genHistory.filter(h => !scopedIds.has(`${h.id}:${h.ts}`));
-  for (const h of scoped) {
-    if (h.id) delete audioAvailCache[h.id];
-  }
+
   saveHistory();
   renderHistory();
 }

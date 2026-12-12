@@ -5,13 +5,13 @@ services:
       - "${MLX_TTS_PORT:-7860}:7860"
     volumes:
       - model-cache:/root/.cache/huggingface
+      - studio-data:/root/.mlx-tts-studio
       - ./app:/app/app:ro
     environment:
       - MLX_TTS_HOST=0.0.0.0
       - MLX_TTS_PORT=7860
       - MLX_TTS_NO_BROWSER=1
-      - MLX_TTS_AUDIO_TTL=${MLX_TTS_AUDIO_TTL:-7200}
-      - MLX_TTS_MAX_AUDIO=${MLX_TTS_MAX_AUDIO:-200}
+      - MLX_TTS_MAX_UPLOAD_MB=${MLX_TTS_MAX_UPLOAD_MB:-50}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:7860/api/health"]
@@ -22,3 +22,4 @@ services:
 
 volumes:
   model-cache:
+  studio-data:

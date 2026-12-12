@@ -4,6 +4,7 @@ let waveBuffer = null;
 let wavePeaks = [];
 let waveAnim = null;
 let audioCtx = null;
+let sourceId = 0;
 
 export function getWavePeaks() { return wavePeaks; }
 
@@ -49,20 +50,30 @@ export function drawWave(progress) {
   const gap = devicePixelRatio * 1;
   const tot = barW + gap;
   const played = Math.floor(wavePeaks.length * progress);
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--engine-color').trim() || '#6366f1';
+  const style = getComputedStyle(c);
+  const accent = style.getPropertyValue('--wave-on');
+  const inactive = style.getPropertyValue('--wave-off');
+  const peak = Math.max(.02, ...wavePeaks);
   for (let i = 0; i < wavePeaks.length; i++) {
-    const h = Math.max(2, wavePeaks[i] * H * 0.9);
-    ctx.fillStyle = i < played ? accent : 'rgba(128,128,128,.35)';
+    const h = Math.max(2, wavePeaks[i] / peak * H * 0.92);
+    ctx.fillStyle = i < played ? accent : inactive;
     ctx.fillRect(i * tot, (H - h) / 2, barW, h);
   }
 }
 
 export async function loadWaveform(url) {
+  const id = ++sourceId;
+  waveBuffer = null;
+  wavePeaks = [];
+  sizeCanvas();
+  if (!url) return;
   try {
     if (!audioCtx) audioCtx = new AudioContext();
     const resp = await fetch(url);
     const buf = await resp.arrayBuffer();
-    waveBuffer = await audioCtx.decodeAudioData(buf);
+    const decoded = await audioCtx.decodeAudioData(buf);
+    if (sourceId !== id) return;
+    waveBuffer = decoded;
     computePeaks();
     drawWave(0);
   } catch (_) {}

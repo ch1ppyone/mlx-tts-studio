@@ -17,10 +17,10 @@ const DIA_ROW_EFFECTS = [
 ];
 
 let editorRows = [{ speaker: 'S1', text: '', effect: '' }, { speaker: 'S2', text: '', effect: '' }];
-const DIA_TEST_DIALOGUE = `[S1] Seg Mind helps you build image and video workflows without code.
-[S2] It gives you many models, and you can drag, drop, and deploy.
-[S1] Really? Can it also work with custom models?
-[S2] Yes, it can work with custom models and flexible workflows.`;
+const DIA_TEST_DIALOGUE = `[S1] Did you hear that sound at the end of the tape?
+[S2] The little click? I thought it was the recorder.
+[S1] Listen again. Just after the click.
+[S2] Oh. Someone is playing the piano.`;
 
 function splitTextAndEffect(text) {
   const raw = (text || '').trim();
@@ -79,12 +79,12 @@ function renderDiaClonePrompt() {
   const isActive = !!S.refId;
   const activeName = S.refFilename || (S.refMeta && (S.refMeta.display_name || S.refMeta.filename)) || S.refId || '';
   wrap.innerHTML = `
-    <div class="dia-speakers-title">${t('dia_clone_title')}</div>
-    <div class="dia-speakers-note">${t('dia_clone_note')}</div>
+    <div class="dia-speakers-title">${t('dia2_clone_title')}</div>
+    <div class="dia-speakers-note">${t('dia2_clone_note')}</div>
     <div class="dia-sp-card dia-clone-card">
-      <div class="dia-clone-status${isActive ? ' on' : ''}">${t(isActive ? 'dia_clone_active' : 'dia_clone_default')}</div>
-      <div class="dia-clone-name">${esc(isActive ? activeName : t('dia_clone_no_ref'))}</div>
-      <div class="dia-clone-meta">${esc(t(refText ? 'dia_clone_text_set' : 'dia_clone_text_missing'))}</div>
+      <div class="dia-clone-status${isActive ? ' on' : ''}">${t(isActive ? 'dia2_clone_active' : 'dia2_clone_default')}</div>
+      <div class="dia-clone-name">${esc(isActive ? activeName : t('dia2_clone_no_ref'))}</div>
+      ${isActive ? `<div class="dia-clone-meta">${esc(t(refText ? 'dia2_clone_text_set' : 'dia2_clone_text_missing'))}</div>` : ''}
     </div>
   `;
 }
@@ -115,7 +115,9 @@ export function updateDiaEditor(supported) {
   if (S.diaEditorMode) {
     parseTextToRows();
     showEditor();
+    if (textWrap) textWrap.style.display = 'none';
   } else {
+    if (textWrap) textWrap.style.display = '';
     editorWrap.innerHTML = '';
     editorWrap.style.display = 'none';
   }
@@ -179,6 +181,7 @@ function syncRowsToText() {
     })
     .join(' ');
   ta.value = text;
+  ta.dispatchEvent(new Event('input'));
   const cc = $('#char-count');
   if (cc) cc.textContent = text.length;
 }
@@ -275,7 +278,7 @@ function loadDiaText(text) {
 }
 
 function loadDiaSample() {
-  loadDiaText(DIA_TEST_DIALOGUE);
+  loadDiaText(S.currentEngine === 'moss' ? t('moss_sample') : DIA_TEST_DIALOGUE);
 }
 
 function insertSpeaker(tag) {
@@ -288,6 +291,7 @@ function insertSpeaker(tag) {
   ta.value = val.substring(0, start) + tag + ' ' + val.substring(end);
   ta.selectionStart = ta.selectionEnd = start + tag.length + 1;
   ta.focus();
+  ta.dispatchEvent(new Event('input'));
   updateDiaPreview();
 }
 
@@ -320,7 +324,7 @@ export function updateDiaPreview() {
     }
   }
 
-  const html = text
+  const html = esc(text)
     .replace(/\[S1\]/g, '<span class="dp-s1">[S1]</span>')
     .replace(/\[S2\]/g, '<span class="dp-s2">[S2]</span>');
   prev.innerHTML = `<div class="dia-preview">${html}</div>${statusHtml}`;

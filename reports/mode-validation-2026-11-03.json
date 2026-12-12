@@ -1,0 +1,388 @@
+{
+  "scope": "All engines and main modes, using synthetic references. No perceptual or speaker-similarity scores.",
+  "results": [
+    {
+      "case": "qwen-preset-en",
+      "engine": "qwen3",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16",
+      "status": "pass",
+      "text": "Hello. This is a short voice test.",
+      "language": "en",
+      "sample_rate": 24000,
+      "duration_seconds": 3.12,
+      "rms": 0.056768,
+      "stream_chunks": 7,
+      "audio_file": ".cache/model-validation/modes/qwen-preset-en.wav",
+      "stats": {
+        "duration": "3.12",
+        "rtf": "2.90x",
+        "proc": "0.10s",
+        "mem": "5.22 GB",
+        "total": "1.1s",
+        "size": "0.1 MB"
+      }
+    },
+    {
+      "case": "qwen-preset-ru",
+      "engine": "qwen3",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-bf16",
+      "status": "pass",
+      "text": "Привет! Сегодня мы проверяем новый голос.",
+      "language": "ru",
+      "sample_rate": 24000,
+      "duration_seconds": 2.88,
+      "rms": 0.096902,
+      "stream_chunks": 6,
+      "audio_file": ".cache/model-validation/modes/qwen-preset-ru.wav",
+      "stats": {
+        "duration": "2.88",
+        "rtf": "3.22x",
+        "proc": "0.14s",
+        "mem": "5.22 GB",
+        "total": "0.9s",
+        "size": "0.1 MB"
+      }
+    },
+    {
+      "case": "qwen-clone",
+      "engine": "qwen3",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-Base-bf16",
+      "status": "pass",
+      "text": "Hello. This is a short voice test.",
+      "language": "en",
+      "sample_rate": 24000,
+      "duration_seconds": 2.24,
+      "rms": 0.048698,
+      "stream_chunks": 5,
+      "audio_file": ".cache/model-validation/modes/qwen-clone.wav",
+      "stats": {
+        "duration": "2.24",
+        "rtf": "1.03x",
+        "proc": "0.13s",
+        "mem": "9.19 GB",
+        "total": "2.2s",
+        "size": "0.1 MB"
+      }
+    },
+    {
+      "case": "kokoro-en",
+      "engine": "kokoro",
+      "repo": "mlx-community/Kokoro-82M-bf16",
+      "status": "pass",
+      "text": "Hello. This is a short voice test.",
+      "language": "en",
+      "sample_rate": 24000,
+      "duration_seconds": 2.65,
+      "rms": 0.044608,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/kokoro-en.wav",
+      "stats": {
+        "duration": "2.65",
+        "rtf": "1.05x",
+        "proc": "0.11s",
+        "mem": "9.19 GB",
+        "total": "2.5s",
+        "size": "0.1 MB"
+      }
+    },
+    {
+      "case": "kokoro-es",
+      "engine": "kokoro",
+      "repo": "mlx-community/Kokoro-82M-bf16",
+      "status": "pass",
+      "text": "Hola. Esta es una prueba de voz.",
+      "language": "es",
+      "sample_rate": 24000,
+      "duration_seconds": 2.025,
+      "rms": 0.04606,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/kokoro-es.wav",
+      "stats": {
+        "duration": "2.02",
+        "rtf": "1.31x",
+        "proc": "0.09s",
+        "mem": "9.19 GB",
+        "total": "1.5s",
+        "size": "0.1 MB"
+      }
+    },
+    {
+      "case": "chatterbox-en",
+      "engine": "chatterbox",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "status": "pass",
+      "text": "Hello. This is a short voice test.",
+      "language": "en",
+      "sample_rate": 24000,
+      "duration_seconds": 2.86,
+      "rms": 0.044668,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/chatterbox-en.wav",
+      "stats": {
+        "duration": "2.86",
+        "rtf": "2.48x",
+        "proc": "0.94s",
+        "mem": "9.19 GB",
+        "total": "1.2s",
+        "size": "0.1 MB"
+      }
+    },
+    {
+      "case": "chatterbox-ru",
+      "engine": "chatterbox",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "status": "pass",
+      "text": "Привет! Сегодня мы проверяем новый голос.",
+      "language": "ru",
+      "sample_rate": 24000,
+      "duration_seconds": 3.38,
+      "rms": 0.053081,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/chatterbox-ru.wav",
+      "stats": {
+        "duration": "3.38",
+        "rtf": "2.43x",
+        "proc": "1.16s",
+        "mem": "9.19 GB",
+        "total": "1.4s",
+        "size": "0.2 MB"
+      }
+    },
+    {
+      "case": "chatterbox-expressive",
+      "engine": "chatterbox",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "status": "pass",
+      "text": "Hello. This is a short voice test.",
+      "language": "en",
+      "sample_rate": 24000,
+      "duration_seconds": 2.62,
+      "rms": 0.04522,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/chatterbox-expressive.wav",
+      "stats": {
+        "duration": "2.62",
+        "rtf": "2.37x",
+        "proc": "0.85s",
+        "mem": "9.19 GB",
+        "total": "1.1s",
+        "size": "0.1 MB"
+      }
+    },
+    {
+      "case": "voxcpm2-en",
+      "engine": "voxcpm2",
+      "repo": "mlx-community/VoxCPM2-4bit",
+      "status": "pass",
+      "text": "Hello. This is a short voice test.",
+      "language": "en",
+      "sample_rate": 48000,
+      "duration_seconds": 3.68,
+      "rms": 0.095241,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/voxcpm2-en.wav",
+      "stats": {
+        "duration": "3.68",
+        "rtf": "1.96x",
+        "proc": "1.75s",
+        "mem": "9.19 GB",
+        "total": "1.9s",
+        "size": "0.3 MB"
+      }
+    },
+    {
+      "case": "voxcpm2-ru",
+      "engine": "voxcpm2",
+      "repo": "mlx-community/VoxCPM2-4bit",
+      "status": "pass",
+      "text": "Привет! Сегодня мы проверяем новый голос.",
+      "language": "ru",
+      "sample_rate": 48000,
+      "duration_seconds": 2.72,
+      "rms": 0.094656,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/voxcpm2-ru.wav",
+      "stats": {
+        "duration": "2.72",
+        "rtf": "1.70x",
+        "proc": "1.27s",
+        "mem": "9.19 GB",
+        "total": "1.6s",
+        "size": "0.2 MB"
+      }
+    },
+    {
+      "case": "voxcpm2-design",
+      "engine": "voxcpm2",
+      "repo": "mlx-community/VoxCPM2-4bit",
+      "status": "pass",
+      "text": "Hello. This is a short voice test.",
+      "language": "en",
+      "sample_rate": 48000,
+      "duration_seconds": 2.08,
+      "rms": 0.050762,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/voxcpm2-design.wav",
+      "stats": {
+        "duration": "2.08",
+        "rtf": "1.90x",
+        "proc": "0.97s",
+        "mem": "9.19 GB",
+        "total": "1.1s",
+        "size": "0.2 MB"
+      }
+    },
+    {
+      "case": "voxcpm2-clone",
+      "engine": "voxcpm2",
+      "repo": "mlx-community/VoxCPM2-4bit",
+      "status": "pass",
+      "text": "Hello. This is a short voice test.",
+      "language": "en",
+      "sample_rate": 48000,
+      "duration_seconds": 3.04,
+      "rms": 0.053218,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/voxcpm2-clone.wav",
+      "stats": {
+        "duration": "3.04",
+        "rtf": "1.69x",
+        "proc": "1.47s",
+        "mem": "9.19 GB",
+        "total": "1.8s",
+        "size": "0.3 MB"
+      }
+    },
+    {
+      "case": "qwen-design",
+      "engine": "qwen3",
+      "repo": "mlx-community/Qwen3-TTS-12Hz-1.7B-VoiceDesign-8bit",
+      "status": "pass",
+      "text": "Hello. This is a short voice test.",
+      "language": "en",
+      "sample_rate": 24000,
+      "duration_seconds": 2.64,
+      "rms": 0.074918,
+      "stream_chunks": 6,
+      "audio_file": ".cache/model-validation/modes/qwen-design.wav",
+      "stats": {
+        "duration": "2.64",
+        "rtf": "3.13x",
+        "proc": "0.08s",
+        "mem": "9.19 GB",
+        "total": "0.8s",
+        "size": "0.1 MB"
+      }
+    },
+    {
+      "case": "dia-fp16-dialogue",
+      "engine": "dia",
+      "repo": "mlx-community/Dia-1.6B-fp16",
+      "status": "pass",
+      "text": "[S1] Hello! How are you? [S2] I am fine, thank you.",
+      "language": "en",
+      "sample_rate": 44100,
+      "duration_seconds": 11.587,
+      "rms": 0.092956,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/dia-fp16-dialogue.wav",
+      "stats": {
+        "duration": "11.59",
+        "rtf": "0.59x",
+        "proc": "19.03s",
+        "mem": "9.19 GB",
+        "total": "19.5s",
+        "size": "1.0 MB"
+      }
+    },
+    {
+      "case": "dia-fp16-reference",
+      "engine": "dia",
+      "repo": "mlx-community/Dia-1.6B-fp16",
+      "status": "pass",
+      "text": "[S1] Hello! How are you? [S2] I am fine, thank you.",
+      "language": "en",
+      "sample_rate": 44100,
+      "duration_seconds": 5.364,
+      "rms": 0.121883,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/dia-fp16-reference.wav",
+      "stats": {
+        "duration": "5.36",
+        "rtf": "0.58x",
+        "proc": "9.03s",
+        "mem": "11.83 GB",
+        "total": "9.3s",
+        "size": "0.5 MB"
+      }
+    },
+    {
+      "case": "dia2-dialogue",
+      "engine": "dia2",
+      "repo": "mlx-community/Dia2-2B-bf16",
+      "status": "pass",
+      "text": "[S1] Hello! How are you? [S2] I am fine, thank you.",
+      "language": "en",
+      "sample_rate": 24000,
+      "duration_seconds": 4.24,
+      "rms": 0.056901,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/dia2-dialogue.wav",
+      "stats": {
+        "duration": "4.24",
+        "total": "8.1s",
+        "rtf": "0.52x",
+        "mem": "5.02 GB",
+        "size": "0.2 MB"
+      }
+    },
+    {
+      "case": "dia2-reference",
+      "engine": "dia2",
+      "repo": "mlx-community/Dia2-2B-bf16",
+      "status": "pass",
+      "text": "[S1] Hello! How are you? [S2] I am fine, thank you.",
+      "language": "en",
+      "sample_rate": 24000,
+      "duration_seconds": 3.84,
+      "rms": 0.160109,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/dia2-reference.wav",
+      "stats": {
+        "duration": "3.84",
+        "total": "3.4s",
+        "rtf": "1.14x",
+        "mem": "4.99 GB",
+        "size": "0.2 MB"
+      }
+    },
+    {
+      "case": "dia2-cancel",
+      "engine": "dia2",
+      "status": "pass",
+      "seconds": 1.14
+    },
+    {
+      "case": "chatterbox-ru-reference",
+      "engine": "chatterbox",
+      "repo": "mlx-community/chatterbox-multilingual-v3",
+      "status": "pass",
+      "text": "Доброе утро! Это проверка русского голоса.",
+      "language": "ru",
+      "sample_rate": 24000,
+      "duration_seconds": 3.72,
+      "rms": 0.093133,
+      "stream_chunks": 0,
+      "audio_file": ".cache/model-validation/modes/chatterbox-ru-reference.wav",
+      "stats": {
+        "duration": "3.72",
+        "rtf": "2.60x",
+        "proc": "1.17s",
+        "mem": "3.60 GB",
+        "total": "1.4s",
+        "size": "0.2 MB"
+      },
+      "reference_file": ".cache/model-validation/modes/qwen-preset-ru.wav"
+    }
+  ]
+}

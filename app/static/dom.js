@@ -4,7 +4,7 @@ export const $$ = s => document.querySelectorAll(s);
 export function esc(s) {
   const d = document.createElement('div');
   d.textContent = s;
-  return d.innerHTML;
+  return d.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
 }
 
 export function el(tag, attrs = {}, children = []) {

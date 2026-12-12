@@ -107,6 +107,7 @@ function buildSystemInfoContent() {
 
   html += sysRow(t('sys_version'), st.version || '\u2014');
   html += sysRow(t('sys_cache_dir'), st.cache_dir || '\u2014');
+  if (st.model_volume) html += sysRow(t('models'), st.model_volume);
   html += sysRow(t('sys_ref_dir'), st.ref_dir || '\u2014');
   html += sysRow(t('sys_app_url'), window.location.origin);
   html += sysRow(t('sys_audio_count'), String(st.audio_count ?? 0));
