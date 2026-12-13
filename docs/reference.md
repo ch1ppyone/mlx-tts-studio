@@ -21,7 +21,7 @@ Old browser history is retained where possible. Audio lost by the old in-memory 
 
 ## Configuration
 
-Copy `.env.example` to `.env` if you need overrides. The app reads it regardless of the launch working directory. Exported environment variables take precedence.
+The DMG app loads `~/.mlx-tts-studio/.env`. For source installations, copy `.env.example` to `.env` in the project root. The app reads it regardless of the launch working directory. Exported environment variables take precedence.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -94,7 +94,7 @@ Backend: FastAPI + MLX Audio. Frontend: vanilla ES modules, Web Audio API, Canva
 
 Run `bash scripts/build-macos.sh` with Rust and Cargo installed. Keep the bundle in `dist/`. The Tauri launcher finds the Python environment and `app/desktop.py` relative to the bundle. Moving the entire project may require running `bash install.sh` again to recreate the virtual environment.
 
-For a release, run `bash scripts/package-macos.sh` from a clean checkout after committing. It packages the Git tree at HEAD with a locally signed arm64 launcher and creates a SHA-256 checksum. The build needs a local Python environment, Cargo and Apple's signing tools. Run `node scripts/build-icon.mjs` and `node scripts/build-banner.mjs` with `rsvg-convert` installed to regenerate the artwork.
+For a release, run `bash scripts/package-macos.sh` from a clean checkout after committing. It packages the tracked app at HEAD, a uv-managed Python 3.11 and locked dependencies in a locally signed arm64 DMG, then prints its SHA-256 digest. The build needs uv, Cargo and Apple's signing tools. Run `node scripts/build-icon.mjs` and `node scripts/build-banner.mjs` with `rsvg-convert` installed to regenerate the artwork.
 
 ## Docker
 

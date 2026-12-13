@@ -27,11 +27,33 @@ mkdir -p "$payload/runtime/bin" "$payload/runtime/lib"
 cp -R app LICENSE "$payload/"
 base=$(.venv/bin/python -c 'import sys;print(sys.base_prefix)')
 cp "$base/bin/python3.11" "$payload/runtime/bin/"
-rsync -a --exclude=__pycache__ --exclude='*.pyc' --exclude=site-packages   "$base/lib/" "$payload/runtime/lib/"
-rsync -a --exclude=__pycache__ --exclude='*.pyc'   .venv/lib/python3.11/site-packages "$payload/runtime/lib/python3.11/"
+rsync -a --exclude=__pycache__ --exclude='*.pyc' --exclude=site-packages \
+  "$base/lib/" "$payload/runtime/lib/"
+rsync -a --exclude=__pycache__ --exclude='*.pyc' \
+  .venv/lib/python3.11/site-packages "$payload/runtime/lib/python3.11/"
 test -f "$payload/runtime/lib/python3.11/LICENSE.txt"
+# uv patches its managed Python with absolute installation paths. Make
+# both the Mach-O install name and sysconfig relative to the runtime.
+library="$payload/runtime/lib/libpython3.11.dylib"
+install_name_tool -id @rpath/libpython3.11.dylib "$library"
+codesign --force --sign - "$library"
+.venv/bin/python - "$payload/runtime" "$base" <<'PY'
+from pathlib import Path
+import sys
+
+runtime, prefix = sys.argv[1:]
+config = Path(runtime) / "lib/python3.11/_sysconfigdata__darwin_darwin.py"
+source = config.read_text().replace(prefix, "@STUDIO_PREFIX@")
+config.write_text(source + """
+import sys
+build_time_vars = {
+    k: v.replace("@STUDIO_PREFIX@", sys.base_prefix) if isinstance(v, str) else v
+    for k, v in build_time_vars.items()
+}
+""")
+PY
 "$payload/runtime/bin/python3.11" -E -s -B -c 'import sys, mlx.core, mlx_audio, fastapi, numpy, torch, en_core_web_sm; assert sys.prefix == sys.base_prefix; print(sys.prefix)'
-if grep -aFq "$HOME/" "$bundle/Contents/MacOS/mlx-tts-studio"; then
+if LC_ALL=C grep -raFq "$HOME/" "$bundle"; then
   echo "Build contains a home directory" >&2
   exit 1
 fi

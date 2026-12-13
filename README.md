@@ -18,17 +18,17 @@
 
 ## Quick start
 
-Use an **Apple Silicon Mac**, Xcode Command Line Tools and [uv](https://docs.astral.sh/uv/). The installer sets up Python 3.11 in the project. FFmpeg enables audio conversion and reference cleanup.
+### Mac app
 
-### Desktop
+1. Download **[MLX-Studio-3.0.0-macos-arm64.dmg](https://github.com/ch1ppyone/mlx-tts-studio/releases/download/v3.0.0/MLX-Studio-3.0.0-macos-arm64.dmg)** for an Apple Silicon Mac.
+2. Open the disk image, drag **MLX Studio** to **Applications**, eject the image and launch the app.
+3. Open **Models** to choose your first voice engine. Python 3.11 and MLX are included. Model weights are downloaded separately.
 
-1. Download **MLX-Studio-3.0.0-macos-arm64.zip** from [Releases](https://github.com/ch1ppyone/mlx-tts-studio/releases/latest). Extract the entire folder and keep it where you want to run the studio.
-2. Open Terminal in that folder. If you use Homebrew, run `brew install uv ffmpeg`. Install missing Apple command line tools with `xcode-select --install`.
-3. Run `bash install.sh` once. Open **dist/MLX Studio.app**. The prebuilt Tauri launcher uses the adjacent project and its Python environment. Keep the app in `dist/`.
-
-The launcher is ad-hoc signed and has no Apple notarization. If macOS blocks it, use `./run.sh` from the same folder to open the browser interface. The archive contains no model weights. Rust is only needed to rebuild the launcher.
+The app is ad-hoc signed without Apple notarization. If macOS blocks launch, you can build from source. FFmpeg is optional for audio conversion and reference cleanup.
 
 ### From source
+
+Install Xcode Command Line Tools with `xcode-select --install` if needed. Install [uv](https://docs.astral.sh/uv/) and FFmpeg with `brew install uv ffmpeg` if you use Homebrew.
 
 ```bash
 git clone https://github.com/ch1ppyone/mlx-tts-studio.git
@@ -75,7 +75,7 @@ Use a clean recording of one speaker, ideally 5–15 seconds, with permission to
 
 ### Optional Dia2
 
-Install the native [Swift MLX runtime](https://github.com/xocialize/mlx-dia2-tts-swift) on macOS 26+ with Swift 6.2+, Xcode and Apple's Metal compiler. Run `bash install-dia2.sh` and restart Studio. If the compiler is missing, install it with `xcodebuild -downloadComponent MetalToolchain` first.
+Install the native [Swift MLX runtime](https://github.com/xocialize/mlx-dia2-tts-swift) on macOS 26+ with Swift 6.2+, Xcode and Apple's Metal compiler. Run `bash install-dia2.sh` from the source checkout and restart Studio. To use the result with the DMG app, set `MLX_TTS_DIA2_BINARY` in `~/.mlx-tts-studio/.env` to the absolute path of `native/dia2/.build/release/studio-dia2` in that checkout. If the compiler is missing, install it with `xcodebuild -downloadComponent MetalToolchain` first.
 
 ```text
 [S1] Did you hear that sound at the end of the tape?
@@ -88,7 +88,7 @@ Dia2 returns a complete 24 kHz WAV, up to 120 seconds. Use MOSS-TTSD if you need
 
 ## External storage
 
-Before downloading, add a mounted volume to the project’s `.env` file and restart Studio. Replace the example with the name of your disk.
+Before downloading, create or edit `~/.mlx-tts-studio/.env` for the DMG app or `.env` in the project root for source builds. Add the mounted volume and restart Studio. Replace the example with the name of your disk.
 
 ```dotenv
 MLX_TTS_MODEL_VOLUME=/Volumes/MySSD

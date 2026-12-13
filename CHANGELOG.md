@@ -4,7 +4,7 @@ MLX Studio now runs in a Tauri window or in a browser on Apple Silicon. Both use
 
 ## Getting started
 
-Download **MLX-Studio-3.0.0-macos-arm64.zip** and extract the entire folder. Install Xcode Command Line Tools and uv, then run `bash install.sh` in the extracted folder. Open **dist/MLX Studio.app** or run `./run.sh` for the browser. The prebuilt launcher is ad-hoc signed, without Apple notarization. Keep it in the supplied directory. The Python environment and model weights are installed separately.
+Open **MLX-Studio-3.0.0-macos-arm64.dmg**, drag **MLX Studio** into Applications and eject the disk image. The app includes Python 3.11 and MLX. Install your first voice engine from **Models**. Weights and the optional Dia2 Swift runtime are separate downloads. The app is ad-hoc signed without Apple notarization. A source build is available if macOS blocks it.
 
 ## Highlights
 
