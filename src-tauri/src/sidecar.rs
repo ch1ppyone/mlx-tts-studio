@@ -2,7 +2,7 @@
 // leaving the control pipes for readiness and parent lifetime only.
 use std::{
     io::{self, BufRead, BufReader},
-    path::{Path, PathBuf},
+    path::Path,
     process::{Child, Command, Stdio},
     sync::{mpsc, Mutex},
     thread,
@@ -11,30 +11,35 @@ use std::{
 
 pub struct Bridge(Mutex<Option<Child>>);
 
-fn project_root(executable: &Path) -> io::Result<PathBuf> {
-    // Both the release kit and local builds keep the bundle in dist/.
-    let root = executable
-        .ancestors()
-        .nth(5)
-        .ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "Missing MLX Studio folder"))?;
-    if !executable.ends_with("dist/MLX Studio.app/Contents/MacOS/mlx-tts-studio")
-        || !root.join("app/desktop.py").is_file()
-        || !root.join(".venv/bin/python").is_file()
-    {
-        return Err(io::Error::new(
-            io::ErrorKind::NotFound,
-            "Keep MLX Studio.app in dist/ and run bash install.sh in the project folder.",
-        ));
+fn worker(executable: &Path) -> io::Result<Command> {
+    let missing = || io::Error::new(io::ErrorKind::NotFound, "Missing MLX Studio runtime");
+    let contents = executable.ancestors().nth(2).ok_or_else(missing)?;
+    let bundle = contents.join("Resources/Studio");
+    let (root, python) = if bundle.is_dir() {
+        let python = bundle.join("runtime/bin/python3.11");
+        (bundle, python)
+    } else {
+        // Development builds live under dist/ in the project checkout.
+        let root = executable.ancestors().nth(5).ok_or_else(missing)?;
+        if !executable.ends_with("dist/MLX Studio.app/Contents/MacOS/mlx-tts-studio") {
+            return Err(missing());
+        }
+        (root.to_owned(), root.join(".venv/bin/python"))
+    };
+    if !root.join("app/desktop.py").is_file() || !python.is_file() {
+        return Err(missing());
     }
-    Ok(root.to_owned())
+    let mut command = Command::new(python);
+    command
+        .args(["-E", "-s", "-B"])
+        .arg(root.join("app/desktop.py"))
+        .current_dir(root);
+    Ok(command)
 }
 
 impl Bridge {
     pub fn spawn() -> io::Result<Self> {
-        let root = project_root(&std::env::current_exe()?)?;
-        let mut child = Command::new(root.join(".venv/bin/python"))
-            .arg(root.join("app/desktop.py"))
-            .current_dir(&root)
+        let mut child = worker(&std::env::current_exe()?)?
             .env(
                 "PATH",
                 format!(
@@ -55,8 +60,8 @@ impl Bridge {
                 }
             }
         });
-        signal.recv_timeout(Duration::from_secs(30)).map_err(|_| {
-            io::Error::other("Не удалось запустить MLX Studio. Проверьте .venv и порт 17860.")
+        signal.recv_timeout(Duration::from_secs(90)).map_err(|_| {
+            io::Error::other("Не удалось запустить MLX Studio. Проверьте установку и порт 17860.")
         })?;
         Ok(bridge)
     }

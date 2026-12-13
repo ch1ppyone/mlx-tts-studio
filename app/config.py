@@ -3,7 +3,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 APP_DIR = Path(__file__).parent
-load_dotenv(APP_DIR.parent / ".env")
+# Keep user settings outside the signed application bundle.
+if (APP_DIR.parent / "runtime/bin/python3.11").is_file():
+    load_dotenv(Path.home() / ".mlx-tts-studio/.env")
+else:
+    load_dotenv(APP_DIR.parent / ".env")
 
 VERSION = "3.0.0"
 
