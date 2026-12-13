@@ -1,3 +1,5 @@
+import './clip-player.js';
+import { playExclusive } from './playback.js';
 import { S } from './state.js';
 import { $, $$, esc } from './dom.js';
 import { t, applyLang } from './i18n.js';
@@ -191,7 +193,8 @@ async function toggleLibraryPreview(refId, btn) {
   try {
     if (!_libPreviewAudio) {
       _libPreviewAudio = new Audio();
-      _libPreviewAudio.onended = () => {
+      _libPreviewAudio.onpause = () => {
+        if (!_libPreviewAudio.paused) return;
         if (_libPreviewBtn) _libPreviewBtn.textContent = t('ref_library_listen');
         _libPreviewRefId = null;
         _libPreviewBtn = null;
@@ -208,7 +211,7 @@ async function toggleLibraryPreview(refId, btn) {
     _libPreviewBtn = btn;
     _libPreviewBtn.textContent = t('ref_library_stop');
     _libPreviewAudio.src = `/api/ref/${encodeURIComponent(refId)}/audio?variant=processed`;
-    await _libPreviewAudio.play();
+    await playExclusive(_libPreviewAudio);
   } catch (err) {
     stopLibraryPreview();
     showError(err.message || 'Failed to play reference');

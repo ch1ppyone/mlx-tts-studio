@@ -1,6 +1,6 @@
 {
   "productName": "MLX Studio",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "identifier": "local.mlx.tts.studio",
   "app": {
     "windows": [

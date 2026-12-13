@@ -28,16 +28,27 @@ export function computePeaks() {
   const canvas = $('#wave-canvas');
   if (!canvas) return;
   const bars = Math.floor(canvas.width / (devicePixelRatio * 3));
-  const chunk = Math.floor(data.length / bars);
-  wavePeaks = [];
-  for (let i = 0; i < bars; i++) {
-    let mx = 0;
-    for (let j = 0; j < chunk; j++) {
-      const v = Math.abs(data[i * chunk + j]);
-      if (v > mx) mx = v;
-    }
-    wavePeaks.push(mx);
+  wavePeaks = samplePeaks(data, bars);
+}
+
+export function samplePeaks(data, bars) {
+  const count = Math.min(data.length, bars);
+  const peaks = [];
+  let start = 0;
+  for (let i = 1; i <= count; i++) {
+    const end = Math.floor(i * data.length / count);
+    let peak = 0;
+    for (; start < end; start++) peak = Math.max(peak, Math.abs(data[start]));
+    peaks.push(peak);
   }
+  return peaks;
+}
+
+export async function decodeWaveform(url, signal) {
+  if (!audioCtx) audioCtx = new AudioContext();
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error(response.statusText);
+  return audioCtx.decodeAudioData(await response.arrayBuffer());
 }
 
 export function drawWave(progress) {
@@ -68,10 +79,7 @@ export async function loadWaveform(url) {
   sizeCanvas();
   if (!url) return;
   try {
-    if (!audioCtx) audioCtx = new AudioContext();
-    const resp = await fetch(url);
-    const buf = await resp.arrayBuffer();
-    const decoded = await audioCtx.decodeAudioData(buf);
+    const decoded = await decodeWaveform(url);
     if (sourceId !== id) return;
     waveBuffer = decoded;
     computePeaks();

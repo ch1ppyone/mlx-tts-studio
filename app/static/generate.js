@@ -1,3 +1,4 @@
+import { pausePlayback, playExclusive } from './playback.js';
 import { S } from './state.js';
 import { $, esc } from './dom.js';
 import { t } from './i18n.js';
@@ -115,14 +116,11 @@ function refreshParts() {
     const valid = ready(clip);
     if (valid) count++;
     row.classList.toggle('ready', Boolean(valid));
-    row.querySelector('button').textContent = t(valid ? 'redo' : 'render_part');
-    const audio = row.querySelector('audio');
-    if (!valid) { audio.pause(); audio.hidden = true; }
-    else {
-      audio.hidden = false;
-      const url = '/api/audio/' + clip.id;
-      if (audio.getAttribute('src') !== url) audio.src = url;
-    }
+    row.querySelector('.minor').textContent = t(valid ? 'redo' : 'render_part');
+    const player = row.querySelector('clip-player');
+    player.hidden = !valid;
+    const url = valid ? '/api/audio/' + encodeURIComponent(clip.id) : null;
+    if (player.getAttribute('src') !== url) player.src = url;
   });
   $('#parts-count').textContent = t('complete') + ' ' + count + ' / ' + clips.length;
   $('#generate-btn span').textContent = t(count === clips.length ? 'assemble' : 'render_all');
@@ -134,12 +132,12 @@ function drawParts() {
   clips.forEach((clip, i) => {
     const row = document.createElement('div');
     row.className = 'part';
-    row.innerHTML = `<b>${String(i+1).padStart(2,'0')}</b><textarea rows="2"></textarea><button class="minor"></button><audio controls preload="none" hidden></audio>`;
+    row.innerHTML = `<b>${String(i+1).padStart(2,'0')}</b><textarea rows="2"></textarea><button class="minor"></button><clip-player segment="${i+1}" hidden></clip-player>`;
     const field = row.querySelector('textarea');
     field.value = clip.text;
     field.setAttribute('aria-label', t('fragments') + ' ' + (i+1));
     field.oninput = () => { clip.text = field.value; syncText(); refreshParts(); };
-    row.querySelector('button').onclick = () => doGenerate(i);
+    row.querySelector('.minor').onclick = () => doGenerate(i);
     list.append(row);
   });
   refreshParts();
@@ -164,6 +162,7 @@ export function setSplit(enabled) {
       clips = parts.map(text => ({text}));
     }
   }
+  if (!enabled) $('#parts-list').replaceChildren();
   isSplit = enabled;
   $('#writing').hidden = enabled;
   $('#segments').hidden = !enabled;
@@ -247,6 +246,7 @@ export async function doGenerate(only = null) {
   saveDraft(text);
   stopped = false;
   S.busy = true;
+  pausePlayback();
   updateUI(true);
   clearLogs();
   showTerminal(false);
@@ -403,15 +403,16 @@ function renderResult(audioId, stats) {
       }
     };
     playBtn.onclick = () => {
-      if (audio.paused) {
-        audio.play();
-        playBtn.innerHTML = icon('pause');
-        startWaveAnim(audio);
-      } else {
-        audio.pause();
-        playBtn.innerHTML = icon('play');
-        stopWaveAnim();
-      }
+      if (audio.paused) playExclusive(audio).catch(() => showError(t('audio_error')));
+      else audio.pause();
+    };
+    audio.onplay = () => {
+      playBtn.innerHTML = icon('pause');
+      startWaveAnim(audio);
+    };
+    audio.onpause = () => {
+      playBtn.innerHTML = icon('play');
+      stopWaveAnim();
     };
     audio.ontimeupdate = () => {
       if (timeEl && audio.duration) {

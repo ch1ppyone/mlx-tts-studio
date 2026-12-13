@@ -176,12 +176,35 @@ input[type=range]::-webkit-slider-thumb {width:15px;height:15px;border-color:var
 .part.ready b {color:var(--success)}
 .part.rendering {background:var(--accent-soft)}
 .part textarea {min-height:68px;font-size:14px}
-.part audio {grid-column:2/-1;width:100%;height:34px}
+.part > clip-player {grid-column:2/-1}
+clip-player {display:flex;align-items:center;gap:10px;min-width:0;min-height:32px;color:var(--text)}
+clip-player button,clip-player > a {display:grid;place-items:center;flex:none;width:26px;height:26px;padding:0;border:0;border-radius:6px;color:var(--dim);background:transparent}
+clip-player button:hover,clip-player > a:hover {color:var(--text);background:var(--input)}
+clip-player button svg,clip-player > a svg {width:16px;height:16px}
+clip-player .clip-toggle {width:28px;height:28px;border-radius:50%;background:var(--text);color:var(--card)}
+clip-player .clip-toggle:hover {background:var(--muted);color:var(--card)}
+.clip-toggle svg {fill:currentColor;width:14px;height:14px}
+.clip-time {font:11px/1.3 ui-monospace,monospace;color:var(--dim);white-space:nowrap}
+.clip-track {position:relative;flex:1;min-width:24px;--pos:0%;border-radius:4px}
+.clip-track svg {width:100%;height:28px;stroke:var(--dim);stroke-linecap:round;stroke-width:1.75;fill:none}
+.clip-track path {vector-effect:non-scaling-stroke;opacity:.72}
+.clip-track path + path {stroke:var(--text);opacity:1;clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+.clip-track::after {content:"";position:absolute;inset:1px auto 1px var(--pos);width:1px;background:var(--text);pointer-events:none;opacity:0}
+.clip-track:is(:hover,:focus-within)::after {opacity:1}
+.clip-track:focus-within {outline:1px solid var(--dim);outline-offset:3px}
+.clip-track input[type=range] {position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
+.clip-track input[type=range]::-webkit-slider-thumb {width:2px;border:none}
+.clip-volume {position:relative}
+.clip-volume > div {position:absolute;bottom:100%;right:-6px;padding:10px 14px;display:none;background:var(--input);border:1px solid var(--border);border-radius:9px;z-index:2}
+.clip-volume:is(:hover,:focus-within) > div {display:flex}
+.clip-volume input[type=range] {width:82px;margin:4px 0}
+.clip-volume input:focus-visible {outline:1px solid var(--dim);outline-offset:5px}
+.clip-volume + a {margin-left:-6px}
 .archive-row,#catalog section {padding:18px 22px;margin-top:16px}
 .row-title {justify-content:flex-start}
 .row-title time {margin-left:auto}
 .row-controls {flex-wrap:wrap;justify-content:flex-start;gap:8px}
-.row-controls audio {flex:1 1 200px;min-width:0;height:36px}
+.row-controls > clip-player {flex:1 1 250px}
 .archive-row p {margin:12px 0;overflow-wrap:anywhere}
 #history-search {background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:14px}
 .catalog-row {padding:14px 0;border-top:1px solid var(--border);flex-wrap:wrap}
@@ -266,7 +289,8 @@ input[type=range]::-webkit-slider-thumb {width:15px;height:15px;border-color:var
   .row-title {flex-wrap:wrap}
   #history-search {width:100%}
   .part {grid-template-columns:auto minmax(0,1fr);padding:10px}
-  .part button,.part audio {grid-column:2}
+  .part > button,.part > clip-player {grid-column:2}
+  clip-player {gap:6px}
   .take>span {display:block}
 }
 @media(max-width:425px) {

@@ -1,3 +1,21 @@
+# MLX Studio 3.0.1
+
+Listen to a line, drag across its waveform to check a word, then download just that segment as a WAV.
+
+- Segments, History and reference previews now share a compact player in light and dark themes. It shows elapsed time and duration, with mute and volume controls.
+- Starting another recording pauses the previous one. Regenerating a segment replaces its waveform and resets its position.
+- Waveforms load when clips come into view. Recordings over three minutes use a seek bar to keep memory use down.
+
+![Segment playback in MLX Studio](https://raw.githubusercontent.com/ch1ppyone/mlx-tts-studio/v3.0.1/assets/segments.jpg)
+
+## Install on Apple Silicon
+
+Open **MLX-Studio-3.0.1-macos-arm64.dmg**, drag **MLX Studio** into Applications and eject the disk image. Quit the old version before replacing it. The app includes Python 3.11 and MLX. Model weights and the optional Dia2 runtime are separate. Existing recordings and weights stay in place.
+
+The app is ad-hoc signed and has no Apple notarization. See the [source build instructions](https://github.com/ch1ppyone/mlx-tts-studio/blob/v3.0.1/README.md) if macOS blocks it.
+
+[Инструкция на русском](https://github.com/ch1ppyone/mlx-tts-studio/blob/v3.0.1/docs/ru.md) · [Changes since 3.0.0](https://github.com/ch1ppyone/mlx-tts-studio/compare/v3.0.0...v3.0.1)
+
 # MLX Studio 3.0.0
 
 MLX Studio now runs in a Tauri window or in a browser on Apple Silicon. Both use the same local model cache, recordings and reference library.

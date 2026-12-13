@@ -133,3 +133,31 @@ test('studio icon is built only from the monochrome SVG mark', () => {
   assert.equal(icns.readUInt32BE(4),icns.length);
   assert.ok(icns.includes(readFileSync('src-tauri/icons/icon.png')));
 });
+
+test('waveform keeps the final peak, negative samples and short clips', async () => {
+  const { samplePeaks } = await import('../app/static/waveform.js');
+  assert.deepEqual(samplePeaks([-0.5, 0, 0.1, 0, -1], 2), [0.5, 1]);
+  assert.deepEqual(samplePeaks([0, -1], 40), [0, 1]);
+  assert.deepEqual(samplePeaks([], 2), []);
+  assert.deepEqual(samplePeaks([1], 0), []);
+});
+
+test('switching tracks stops the previous player, even while play is pending', async () => {
+  const { playExclusive, pausePlayback } = await import('../app/static/playback.js');
+  let rejectPlay;
+  const first = {
+    play: () => new Promise((_, reject) => { rejectPlay = reject; }),
+    pause: () => rejectPlay(new DOMException('Switched', 'AbortError')),
+  };
+  const second = {
+    play() { this.paused = false; },
+    pause() { this.paused = true; },
+  };
+  const pending = playExclusive(first);
+  await playExclusive(second);
+  await pending;
+  assert.equal(second.paused, false);
+  pausePlayback();
+  assert.equal(second.paused, true);
+  await assert.rejects(playExclusive({ play: async () => { throw Error('Unavailable'); }, paused: true }), /Unavailable/);
+});

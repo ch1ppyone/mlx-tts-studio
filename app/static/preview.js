@@ -1,3 +1,4 @@
+import { playExclusive } from './playback.js';
 import { S } from './state.js';
 import { $ } from './dom.js';
 import { t } from './i18n.js';
@@ -45,11 +46,12 @@ export function doPreview() {
     const url = URL.createObjectURL(blob);
     const a = new Audio(url);
     S.previewAudio = a;
-    a.play();
-    a.onended = () => {
+    const cleanup = () => {
       URL.revokeObjectURL(url);
-      S.previewAudio = null;
+      if (S.previewAudio === a) S.previewAudio = null;
     };
+    a.onpause = a.onended = cleanup;
+    return playExclusive(a).catch(err => { cleanup(); throw err; });
   }).catch(err => {
     if (err.name !== 'AbortError') showError(err.message);
   }).finally(() => {

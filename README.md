@@ -20,7 +20,7 @@
 
 ### Mac app
 
-1. Download **[MLX-Studio-3.0.0-macos-arm64.dmg](https://github.com/ch1ppyone/mlx-tts-studio/releases/download/v3.0.0/MLX-Studio-3.0.0-macos-arm64.dmg)** for an Apple Silicon Mac.
+1. Download **[MLX-Studio-3.0.1-macos-arm64.dmg](https://github.com/ch1ppyone/mlx-tts-studio/releases/download/v3.0.1/MLX-Studio-3.0.1-macos-arm64.dmg)** for an Apple Silicon Mac.
 2. Open the disk image, drag **MLX Studio** to **Applications**, eject the image and launch the app.
 3. Open **Models** to choose your first voice engine. Python 3.11 and MLX are included. Model weights are downloaded separately.
 
@@ -50,7 +50,7 @@ Open [localhost:7860](http://localhost:7860) or the address printed in Terminal.
 | Two speakers | Longer narration |
 | --- | --- |
 | [![Dia2 speaker editor in dark mode](assets/dialogue.jpg)](assets/dialogue.jpg) | [![Qwen3-TTS with three generated clips and a merged waveform](assets/segments.jpg)](assets/segments.jpg) |
-| Use **Editor** to assign each line to S1 or S2. Switch to **Text** to paste an entire dialogue. | Import TXT or Markdown as plain text. Open **Segments**, set the pause and regenerate individual clips before merging. |
+| Use **Editor** to assign each line to S1 or S2. Switch to **Text** to paste an entire dialogue. | Import TXT or Markdown as plain text. In **Segments**, scrub through a waveform, download a single WAV or regenerate a line. Set the pause before merging. |
 
 Each segment is generated separately, so delivery can vary across cuts. **History** stores the audio and settings. The desktop and browser share recordings and references. Each window keeps its own drafts and preferences.
 

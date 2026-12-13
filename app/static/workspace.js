@@ -1,3 +1,4 @@
+import { pausePlayback } from './playback.js';
 import { S } from './state.js';
 import { $, $$, esc } from './dom.js';
 import { t } from './i18n.js';
@@ -42,7 +43,7 @@ function drawArchive() {
       row.innerHTML = `<div class="row-title"><strong>${esc(S.CFG.engines[s.engine]?.label || s.engine || '')}</strong>
         <span>${esc(s.voice || '')}</span><time>${new Date(h.ts).toLocaleString()}</time></div>
         <p>${esc((s.text || '').slice(0, 360))}</p>
-        <div class="row-controls">${h.available !== false ? `<audio controls preload="none" src="/api/audio/${h.id}"></audio><a href="/api/audio/${h.id}" download>WAV</a>` : esc(t('hist_expired'))}
+        <div class="row-controls">${h.available !== false ? `<clip-player src="/api/audio/${encodeURIComponent(h.id)}"></clip-player><a href="/api/audio/${encodeURIComponent(h.id)}" download>WAV</a>` : esc(t('hist_expired'))}
         ${supported ? `<button class="minor use">${t('hist_refill')}</button>` : ''}
         <button class="minor del">${t('delete')}</button></div>`;
       const use = row.querySelector('.use');
@@ -237,19 +238,18 @@ export function showView(name) {
   $('.crumb').classList.toggle('bare', name !== 'studio');
   if (name === 'models') { catalogKey = ''; renderModels(); }
   if (name === 'archive') loadHistory().then(drawArchive);
+  pausePlayback();
   if (name === 'studio') {
     fetchCacheStatus().then(updateCacheBadge);
     refreshActiveResult();
     renderHistory();
-  } else {
-    for (const audio of document.querySelectorAll('audio')) audio.pause();
   }
   document.querySelector('.desk').scrollTop = 0;
   window.scrollTo(0,0);
 }
 
 export function initWorkspace() {
-  const sliders = () => document.querySelectorAll('.inspector input[type=range]').forEach(input => {
+  const sliders = () => document.querySelectorAll('.inspector input[type=range]:not(clip-player input)').forEach(input => {
     input.style.setProperty('--fill', (input.value - input.min) * 100 / (input.max - input.min) + '%');
   });
   const labels = () => $$('.nav-item').forEach(item => {

@@ -20,6 +20,8 @@ const paths = {
   chatterbox:'M4 4h16v12h-9l-6 4v-4H3V4zm4 5v2m4-4v6m4-4v2',
   voxcpm2:'M3 12h3l3-8 5 16 3-8h4',
   dia2:'M3 4h13v10H9l-5 4v-4H3zM19 8h2v11h-2v3l-5-3h-4v-2',
+  volume:'M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 6q6 6 0 12',
+  muted:'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',
   play:'M7 4l13 8-13 8z', pause:'M7 5v14M17 5v14', close:'M6 6l12 12M6 18 18 6',
   moon:'M19 14a8 8 0 0 1-9-10 8.5 8.5 0 1 0 9 10z',
   help:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM9 9a3 3 0 1 1 4 3c-1 .6-1 1-1 2m0 3h.01',

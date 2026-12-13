@@ -1,6 +1,6 @@
 [project]
 name = "mlx-tts-studio"
-version = "3.0.0"
+version = "3.0.1"
 description = "Local multi-engine speech studio for Apple Silicon"
 requires-python = ">=3.11,<3.13"
 dependencies = [

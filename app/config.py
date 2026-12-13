@@ -9,7 +9,7 @@ if (APP_DIR.parent / "runtime/bin/python3.11").is_file():
 else:
     load_dotenv(APP_DIR.parent / ".env")
 
-VERSION = "3.0.0"
+VERSION = "3.0.1"
 
 HOST = os.environ.get("MLX_TTS_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MLX_TTS_PORT", "7860"))

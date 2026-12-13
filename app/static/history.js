@@ -1,3 +1,4 @@
+import { playExclusive } from './playback.js';
 import { S } from './state.js';
 import { $, esc } from './dom.js';
 import { t } from './i18n.js';
@@ -121,7 +122,7 @@ export function renderHistory() {
       player.src = '/api/audio/' + h.id;
       row.append(player);
       const play = row.querySelector('.take-play');
-      play.onclick = () => player.paused ? player.play() : player.pause();
+      play.onclick = () => player.paused ? playExclusive(player).catch(() => { play.title = t('audio_error'); }) : player.pause();
       player.onplay = () => { play.innerHTML = icon('pause'); };
       player.onpause = () => { play.innerHTML = icon('play'); };
     }
